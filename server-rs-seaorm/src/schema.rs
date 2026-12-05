@@ -44,6 +44,13 @@ fn entity_sql<E: EntityTrait>(schema: &Schema, entity: E) -> String {
     let mut renames = Vec::new();
     for column in E::Column::iter() {
         let def = schema.get_column_def::<E>(column);
+        // ⚠ psqldef (v3.11.31) は列制約の UNIQUE の追加・削除を差分として拾わない
+        // (`a int` → `a int UNIQUE` が "Nothing is modified")。index として出る unique_key を使わせる。
+        assert!(
+            !def.get_column_spec().unique,
+            "{table}.{}: `unique` ではなく `unique_key = \"..\"` を使う (psqldef が列制約の UNIQUE の差分を拾わない)",
+            def.get_column_name()
+        );
         if let Some(from) = def
             .get_column_spec()
             .comment

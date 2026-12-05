@@ -79,7 +79,13 @@ cargo run -q -- schema >"$tmp/desired.sql"
 "$psqldef" "$snapshot" <"$tmp/desired.sql" >"$tmp/diff.out"
 
 if grep -qx -- '-- Nothing is modified --' "$tmp/diff.out"; then
-    echo "差分なし (src/entities.rs と $snapshot が一致)。何も書かなかった。"
+    if cmp -s "$tmp/desired.sql" "$snapshot"; then
+        echo "差分なし (src/entities.rs と $snapshot が一致)。何も書かなかった。"
+    else
+        # スキーマとしては同じだが文面が違う (例: renamed_from を外した)。SQL は書かず、スナップショットだけ揃える。
+        cp "$tmp/desired.sql" "$snapshot"
+        echo "スキーマの差分なし。マイグレーションは書かず、$snapshot の文面だけ更新した。"
+    fi
     exit 0
 fi
 
@@ -93,7 +99,9 @@ if grep -q -- '^-- Skipped:' "$tmp/diff.out"; then
 fi
 
 # psqldef の枠 (-- dry run -- / BEGIN; / COMMIT;) を外す。トランザクションは Migrator が張る。
-sed -e '/^-- dry run --$/d' -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$tmp/diff.out" >"$tmp/body.sql"
+# ⚠ オフライン比較では既定スキーマが空文字になり、DROP INDEX が `""."name"` と出る (PG では構文エラー)。
+#   desired 側はスキーマ無しで書いているので、修飾を外して search_path に任せる。
+sed -e '/^-- dry run --$/d' -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' -e 's/""\."/"/g' "$tmp/diff.out" >"$tmp/body.sql"
 
 # 連番は日付をまたいで通しで振る (名前順 = 適用順を保つ)。m<8 桁>_ の後ろ 6 桁。
 mkdir -p "$migrations"
