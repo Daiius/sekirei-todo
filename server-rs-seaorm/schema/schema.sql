@@ -28,6 +28,7 @@ CREATE TABLE "tasks" (
   "user_id" bigint NOT NULL,
   "description" text NOT NULL CONSTRAINT tasks_description_check CHECK (char_length(description) BETWEEN 1 AND 512),
   "done" bool NOT NULL DEFAULT FALSE,
+  "due_at" timestamp with time zone,
   "created_at" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "tasks_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE
 );

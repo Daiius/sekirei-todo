@@ -126,6 +126,7 @@ pub mod task {
         pub description: String,
         #[sea_orm(default_value = false)]
         pub done: bool,
+        pub due_at: Option<TimeDateTimeWithTimeZone>,
         #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub created_at: TimeDateTimeWithTimeZone,
     }
