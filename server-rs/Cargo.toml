@@ -45,3 +45,19 @@ utoipa-axum = "0.3"
 codegen-units = 1
 lto = "thin"
 strip = true
+
+# Toasty はローカルフォークを使う (tokio-rs/toasty の v0.11.0 から切った `sekirei/fixes`
+# ブランチ)。上流に未提出の修正 (varchar の文字数検査 / Builder::connect_lazy) を含む。
+# このリポジトリと同じ親ディレクトリに `toasty/` として置く前提。コンテナ内では
+# dev (compose.rs.yml のマウント) も本番 (Dockerfile.prod の COPY) も `/toasty` に置く。
+# Cargo.lock に載る toasty 系 crate はすべて差し替える (片方だけ registry 版が残らないように)。
+[patch.crates-io]
+toasty = { path = "../../toasty/crates/toasty" }
+toasty-cli = { path = "../../toasty/crates/toasty-cli" }
+toasty-core = { path = "../../toasty/crates/toasty-core" }
+toasty-macros = { path = "../../toasty/crates/toasty-macros" }
+toasty-sql = { path = "../../toasty/crates/toasty-sql" }
+toasty-driver-mysql = { path = "../../toasty/crates/toasty-driver-mysql" }
+toasty-driver-postgresql = { path = "../../toasty/crates/toasty-driver-postgresql" }
+toasty-driver-sqlite = { path = "../../toasty/crates/toasty-driver-sqlite" }
+toasty-driver-turso = { path = "../../toasty/crates/toasty-driver-turso" }

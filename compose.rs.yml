@@ -3,6 +3,7 @@
 #   docker compose -f compose.yml -f compose.rs.yml up --build --watch
 #
 # base の database / server-ts は profile "mysql" に退避して起動しない。
+# ⚠ Toasty のローカルフォークを ../toasty (このリポジトリと並べた位置) に置いておくこと。
 services:
   database:
     profiles: ["mysql"]
@@ -40,6 +41,10 @@ services:
     volumes:
       - cargo-registry:/usr/local/cargo/registry
       - cargo-target:/cargo-target
+      # Toasty のローカルフォーク。Cargo.toml の [patch.crates-io] が
+      # /workspace/server-rs から ../../toasty (= /toasty) を見る。
+      # ⚠ フォーク側の変更は watch の対象外 (反映は server-rs の再起動で)。
+      - ../toasty:/toasty:ro
     depends_on:
       postgres:
         condition: service_healthy

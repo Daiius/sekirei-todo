@@ -1,6 +1,14 @@
 # 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
 # dev-tools / cli feature は付けない = dev 用ログインもマイグレーション生成 CLI も入らない。
+#
+# Toasty はローカルフォークを使うので、名前付きコンテキスト `toasty` が要る (リポジトリルートで):
+#   docker build --build-context toasty=../toasty -f server-rs/Dockerfile.prod .
 FROM rust:1-slim-trixie AS build
+# Cargo.toml の [patch.crates-io] は ../../toasty を見る。/src から辿ると /toasty。
+# フォークは workspace ルートの Cargo.toml (依存の継承元) と crates/ だけあればよい
+# (target/ などを持ち込まない)。
+COPY --from=toasty Cargo.toml /toasty/Cargo.toml
+COPY --from=toasty crates /toasty/crates
 WORKDIR /src
 COPY server-rs ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
