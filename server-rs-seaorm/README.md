@@ -52,8 +52,13 @@ compose ではリポジトリルートで（Toasty 版の上に重ねる）:
 
 ```sh
 docker compose -f compose.yml -f compose.rs.yml -f compose.rs-seaorm.yml up --build --watch
-docker compose -f compose.yml -f compose.rs.yml -f compose.rs-seaorm.yml run --rm server-rs-seaorm cargo run -q -- migrate
+docker compose -f compose.yml -f compose.rs.yml -f compose.rs-seaorm.yml exec server-rs-seaorm cargo run -q --features dev-tools -- migrate
 ```
+
+- ⚠ **migrate は `exec`（起動中のコンテナ）で流す。`run --rm` は使わない。** dev イメージはソースを
+  ビルド時に `COPY` し、以後の編集は watch が起動中のコンテナにだけ同期する。`run --rm` はイメージから
+  新しいコンテナを作るので**古いソース**でビルドされ、新しいマイグレーション（`include_str!` で同梱）が
+  存在しないまま「migrations done」で正常終了する。
 
 - Postgres は Toasty 版と**別インスタンス**（`postgres-seaorm`）。テーブル名が同じなので、同じ DB に
   向けると初回マイグレーションの `CREATE TABLE` が衝突する。
