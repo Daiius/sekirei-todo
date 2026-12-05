@@ -19,6 +19,11 @@
     "db:generate": "pnpm --filter database generate",
     "db:migrate": "docker compose exec server-ts pnpm --filter database migrate",
     "db:seed": "docker compose exec server-ts pnpm --filter database seed",
-    "dev:session": "docker compose exec server-ts pnpm --filter server-ts session"
+    "dev:session": "docker compose exec server-ts pnpm --filter server-ts session",
+    "dev:rs": "docker compose -f compose.yml -f compose.rs.yml up --build --watch",
+    "dev:rs:down": "docker compose -f compose.yml -f compose.rs.yml down",
+    "rs:migrate": "docker compose -f compose.yml -f compose.rs.yml run --rm --no-deps server-rs cargo run -q -- migrate",
+    "rs:generate": "docker compose -f compose.yml -f compose.rs.yml run --rm --no-deps -v ./server-rs:/workspace/server-rs server-rs cargo run -q --features cli --bin toasty -- migration generate",
+    "rs:openapi": "cd server-rs && cargo run -q -- openapi > openapi.json && pnpm --dir ../nextjs gen:api"
   }
 }

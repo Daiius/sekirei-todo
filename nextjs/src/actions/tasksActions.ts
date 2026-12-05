@@ -1,80 +1,52 @@
 'use server'
 
-import { headers as nextHeaders } from 'next/headers';
+import { apiClient } from '@/lib/api';
+import type { components } from '@/lib/api-schema';
 
-import type { AppType } from 'server-ts'
-import { hc, InferRequestType } from 'hono/client'
-
-const apiUrl = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
-
-// 型推論専用の client。実際の HTTP 呼び出しには使わないので URL/fetch は適当。
-const typedClient = hc<AppType>(apiUrl);
-
-/**
- * server-ts に対するクライアント。
- * better-auth が server-ts 側にあるため、リクエストごとに browser/Next.js が
- * 受け取ったクッキーをそのまま転送して session を成立させる。
- */
-const makeClient = async () => {
-  const cookie = (await nextHeaders()).get('cookie') ?? '';
-  return hc<AppType>(apiUrl, {
-    fetch: async (url: RequestInfo | URL, init?: RequestInit) => {
-      const headers = new Headers(init?.headers);
-      if (cookie) headers.set('cookie', cookie);
-      return await fetch(url, { ...init, headers });
-    },
-  });
-};
+type NewTask = components['schemas']['NewTask'];
+type TaskPatch = components['schemas']['TaskPatch'];
 
 export const getTasks = async () => {
-  const client = await makeClient();
-  const result = await client.tasks.$get();
-  if (!result.ok) {
-    if (result.status !== 401) {
-      console.error(`error @ getTasks: code=${result.status}`);
+  const client = await apiClient();
+  const { data, response } = await client.GET('/tasks');
+  if (!data) {
+    if (response.status !== 401) {
+      console.error(`error @ getTasks: code=${response.status}`);
     }
     return [];
   }
-  return await result.json();
+  return data;
 }
 
-type UpdateTaskArg = InferRequestType<typeof typedClient.tasks[':taskId']['$patch']>['json'];
-
-export const updateTask = async (updatedTask: UpdateTaskArg) => {
-  const client = await makeClient();
-  const result = await client.tasks[':taskId'].$patch({
-    json: updatedTask,
-    param: { taskId: updatedTask.id.toString() },
+export const updateTask = async ({ id, ...patch }: { id: number } & TaskPatch) => {
+  const client = await apiClient();
+  const { data, error, response } = await client.PATCH('/tasks/{id}', {
+    params: { path: { id } },
+    body: patch,
   });
-
-  if (!result.ok) {
-    console.error(`error @ updateTask: code=${result.status} ${result.statusText}`);
+  if (!data) {
+    console.error(`error @ updateTask: code=${response.status}`, error);
     return undefined;
   }
-
-  return await result.json();
+  return data;
 }
 
-type AddTaskArg = InferRequestType<typeof typedClient.tasks['$post']>['json'];
-
-export const addTask = async (newTask: AddTaskArg) => {
-  const client = await makeClient();
-  const result = await client.tasks.$post({ json: newTask });
-
-  if (!result.ok) {
-    console.error(`error @ addTask: code=${result.status}`);
+export const addTask = async (newTask: NewTask) => {
+  const client = await apiClient();
+  const { data, error, response } = await client.POST('/tasks', { body: newTask });
+  if (!data) {
+    console.error(`error @ addTask: code=${response.status}`, error);
     return undefined;
   }
-  return await result.json();
+  return data;
 }
 
-export const deleteTask = async (taskId: number) => {
-  const client = await makeClient();
-  const result = await client.tasks[':taskId'].$delete({
-    param: { taskId: taskId.toString() },
+export const deleteTask = async (id: number) => {
+  const client = await apiClient();
+  const { response } = await client.DELETE('/tasks/{id}', {
+    params: { path: { id } },
   });
-  if (!result.ok) {
-    console.error(`error @ deleteTask: code=${result.status}`);
-    return;
+  if (!response.ok) {
+    console.error(`error @ deleteTask: code=${response.status}`);
   }
 }

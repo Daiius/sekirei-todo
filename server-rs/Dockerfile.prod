@@ -1,0 +1,15 @@
+# 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
+# dev-tools / cli feature は付けない = dev 用ログインもマイグレーション生成 CLI も入らない。
+FROM rust:1-slim-trixie AS build
+WORKDIR /src
+COPY server-rs ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked --bin server-rs \
+ && cp target/release/server-rs /server-rs
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build /server-rs /server-rs
+EXPOSE 4000
+# 引数なし = serve。マイグレーションは使い捨てコンテナで `migrate` を渡す。
+ENTRYPOINT ["/server-rs"]

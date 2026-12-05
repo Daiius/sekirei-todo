@@ -1,0 +1,63 @@
+# 実験: server-ts + MySQL を server-rs (Axum + Toasty) + Postgres に差し替える差分。
+#
+#   docker compose -f compose.yml -f compose.rs.yml up --build --watch
+#
+# base の database / server-ts は profile "mysql" に退避して起動しない。
+services:
+  database:
+    profiles: ["mysql"]
+  server-ts:
+    profiles: ["mysql"]
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: sekirei-todo-postgres
+    env_file:
+      - .env.postgres
+    # ホストには公開しない。触るときは `docker compose exec postgres psql -U "$POSTGRES_USER"`。
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server-rs:
+    build:
+      context: .
+      dockerfile: server-rs/Dockerfile.dev
+    container_name: sekirei-todo-server-rs
+    env_file:
+      - .env.postgres
+      - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
+    environment:
+      DB_HOST: postgres
+      PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:-http://localhost:3000}'
+      RUST_LOG: 'info,server_rs=debug,toasty=warn'
+    expose:
+      - "4000"
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/cargo-target
+    depends_on:
+      postgres:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server-rs
+          target: /workspace/server-rs
+          ignore:
+            - target/
+
+  nextjs:
+    environment:
+      API_URL: 'http://server-rs:4000'
+    depends_on: !override
+      - server-rs
+
+volumes:
+  pg-data:
+  cargo-registry:
+  cargo-target:

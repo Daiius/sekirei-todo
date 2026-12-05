@@ -5,8 +5,6 @@ import clsx from 'clsx';
 
 import { useRouter } from 'next/navigation';
 
-import { authClient } from '@/lib/auth-client';
-
 import { ArrowRightStartOnRectangleIcon } from '@heroicons/react/24/outline';
 import Button from '@/components/Button';
 
@@ -21,7 +19,7 @@ const SignOutButton: React.FC<
     <Button
       className={clsx('flex flex-row items-center', className)}
       onClick={async () => {
-        await authClient.signOut();
+        await fetch('/api/auth/sign-out', { method: 'POST' });
         router.refresh();
       }}
       {...props}
