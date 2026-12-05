@@ -1,4 +1,4 @@
-//! DB スキーマの正典。ここを変えたら `cargo run --features cli --bin toasty -- migration generate`
+//! DB スキーマの正典。ここを変えたら `pnpm rs:generate --name <name>` (= `toasty migrate generate`)
 //! で SQL を生成し、`toasty/` 配下を commit する。
 //!
 //! ログイン手段は `users` から切り離して `accounts` (1:N) に置く。GitHub 以外の
@@ -48,7 +48,9 @@ pub struct Account {
     #[index]
     pub user_id: i64,
 
-    #[belongs_to]
+    /// DB の FK `fk_accounts_user_id` (ON DELETE CASCADE) もここから生成される
+    /// (フォーク `sekirei/fk`)。user を消したら付随行も消える。
+    #[belongs_to(foreign_key(on_delete = cascade))]
     pub user: toasty::Deferred<User>,
 
     /// "github" など
@@ -92,7 +94,8 @@ pub struct Task {
     #[index]
     pub user_id: i64,
 
-    #[belongs_to]
+    /// DB の FK `fk_tasks_user_id` (ON DELETE CASCADE)。
+    #[belongs_to(foreign_key(on_delete = cascade))]
     pub user: toasty::Deferred<User>,
 
     /// ⚠ `#[column(type = varchar(N))]` は使わない。Toasty 0.11 は VARCHAR の長さを

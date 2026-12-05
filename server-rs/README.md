@@ -8,7 +8,7 @@ Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
 | 役割 | 採用 | 補足 |
 |---|---|---|
 | HTTP | axum 0.8 | |
-| ORM / マイグレーション | toasty 0.11（`postgresql`, `jiff`, `migration`） | SQL は `toasty/` に生成し、`embed_migrations!` でバイナリに同梱 |
+| ORM / マイグレーション | toasty 0.12（`postgresql`, `jiff`, `migration`） | SQL は `toasty/` に生成し、`embed_migrations!` でバイナリに同梱 |
 | 認証 | axum-login 0.19 + tower-sessions 0.15 + oauth2 5 | GitHub OAuth（state + PKCE S256）。セッションストアは Toasty で自前実装 |
 | 型伝播 | utoipa 6 + utoipa-axum 0.3 → `openapi.json` → openapi-typescript → openapi-fetch | 配線するルートと spec は同じ `OpenApiRouter` から作るので、ずれない |
 
@@ -18,7 +18,7 @@ Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
 プロバイダや passkey を足すときに `users` を変えずに済む。
 
 - `users` — 表示名・アイコン・`auth_hash`（作り直すと全セッション無効）
-- `accounts` — IdP のアカウント。アクセストークンは保存しない
+- `accounts` — IdP のアカウント。アクセストークンは保存しない。`user_id` は `users.id` への FK（ON DELETE CASCADE）
 - `sessions` — tower-sessions のレコード。主キーは cookie 値ではなくその SHA-256
 - `tasks` — `user_id` は `users.id` への FK（ON DELETE CASCADE）
 
@@ -27,7 +27,7 @@ Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
 ```sh
 pnpm dev:rs            # postgres + server-rs + nextjs（server-ts / MySQL は起動しない）
 pnpm rs:migrate        # 同梱マイグレーションを適用（本番と同じ経路・冪等）
-pnpm rs:generate --name <name>   # モデル変更から SQL を生成（DB には接続しない）
+pnpm rs:generate --name <name>   # モデル変更から SQL を生成（DB には接続しない。`toasty migrate generate --bin server-rs`）
 pnpm rs:openapi        # openapi.json を出し、nextjs の api-schema.d.ts を作り直す
 ```
 
@@ -41,7 +41,9 @@ pnpm rs:openapi        # openapi.json を出し、nextjs の api-schema.d.ts を
 Toasty は crates.io 版ではなく、ローカルフォークを `Cargo.toml` の `[patch.crates-io]` で使う。
 
 - 置き場所: このリポジトリと並べた `../toasty`（`server-rs/` から `../../toasty/crates/<crate>`）。
-  上流 tokio-rs/toasty の v0.11.0（`d71114e`）から切った **`sekirei/fixes` ブランチ**。
+  上流 tokio-rs/toasty の v0.12.0（`ff2650e`）から切った **`sekirei/main` ブランチ**。
+  中身は `sekirei/fixes`（0.11 時代の修正 2 件）の cherry-pick と、FK 生成の `sekirei/fk` のマージ。
+  `sekirei/fk` は 0.12.0 起点で FK だけを持つ（上流に単独で出せる形）。
 - コンテナ内では `/toasty` に置く。dev は `compose.rs.yml` が読み取り専用でマウントし、
   本番は `Dockerfile.prod` が名前付きコンテキストから COPY する
   （`docker build --build-context toasty=../toasty -f server-rs/Dockerfile.prod .`）。
@@ -49,19 +51,35 @@ Toasty は crates.io 版ではなく、ローカルフォークを `Cargo.toml` 
   フォーク側で依存やバージョンを変えたときは `cargo update -p toasty` 等で更新する。
 - ⚠ path 依存になるので、Toasty 自身の警告（deprecated 等）が `cargo check` に出る。
 
-## Toasty 0.11 で踏んだこと
+## Toasty で踏んだこと（0.11 / 0.12）
 
 - **`#[column(type = varchar(N))]` の長さ検査がバイト数。** ドキュメントは文字数と書くが、
   実装（`ConstraintLength::check`）は `value.len()`。日本語 512 文字（1536 バイト）が 500 になった。
-  → **フォークで修正済み（上流には未提出）**: `sekirei/fixes` の `8956f82`（`chars().count()` で数える）。
+  → **フォークで修正済み（上流には未提出）**: `sekirei/main` の `958e4fb`（`chars().count()` で数える）。
   ただしスキーマは `TEXT` + `CHECK` のまま変えていない（上限はアプリ側の文字数と DB の `CHECK` で守る）。
-- ⚠ **`#[belongs_to]` から FOREIGN KEY は生成されない**（関連はアプリ層で扱う）。
-  `#[default]` も DB の DEFAULT にはならない。→ FK は手書きマイグレーションで張っている。
+- **`#[belongs_to]` から FOREIGN KEY は生成されなかった**（関連はアプリ層で扱う）。
+  0.11 の間は手書きマイグレーション（`0001_foreign_keys.sql`、名前は `*_user_id_fkey`）で張っていた。
+  → **フォークで実装（上流 issue #366 の設計。上流には未提出）**: `sekirei/fk`。
+  PostgreSQL では `#[belongs_to]` ごとに `fk_<table>_<列>` の FK を生成し、既定は
+  `ON DELETE RESTRICT ON UPDATE RESTRICT`。モデルには `foreign_key(on_delete = cascade)` を付けた。
+  - 移行（`0004_foreign_keys_from_models.sql`）: 生成された `ADD CONSTRAINT` の前に、
+    手書き FK の `DROP CONSTRAINT IF EXISTS` を手で 2 行足した。名前の規則が違うので
+    ADD は衝突しないが、消さないと同じ制約が 2 本になる。`IF EXISTS` なので、既存の DB でも
+    新規の DB（0001 で張ってから 0004 で張り替える）でも同じ SQL で通る。
+    スナップショット（`0004_snapshot.toml`）は生成 FK を持つので、以後の `generate` は差分を出さない。
+  - ⚠ 親側に `has_many` / `has_one` が無い `belongs_to` は、アプリ層の cascade が走らない。
+    既定の RESTRICT のままだと親を消せなくなる。ここでは `users` が両方に `has_many` を持つうえ
+    CASCADE も指定しているので影響しない。
+  - `#[default]` は DB の DEFAULT にはならない（変わらず）。
 - 手書きマイグレーションは `toasty/migrations/` に SQL を置き、`history.toml` に行を足せば
   生成分と同じ経路で適用される。以後の `generate` もスナップショット基準なので干渉しない。
-- `migration generate` は差分計算だけだが **DB に接続できないと起動しなかった**（`Db::connect` が即時接続）。
-  → **フォークで修正済み（上流には未提出）**: `sekirei/fixes` の `6ade2bc` で
-  `Builder::connect_lazy` / `build_lazy`（初回接続の確認を省く）を足し、`src/bin/toasty.rs` は
-  `build_db_lazy` 経由でそれを使う。`apply` / `reset` は実行時に接続する。
-  postgres の env が無ければドライバ選択用のダミー URL で動く。
+  生成されたファイルを手で直しても同じ（チェックサムは 0.12 でも検査されない）。
+- 0.11 では `migration generate` が **DB に接続できないと起動しなかった**（`Db::connect` が即時接続）。
+  フォークで `Builder::connect_lazy` / `build_lazy` を足して回避していた（`sekirei/main` の `678d81c`）。
+  → 0.12 で CLI が単体のバイナリ（`toasty migrate ...`）になり、スキーマは対象の bin を
+  `TOASTY_DUMP_SCHEMA` 付きで起動して読み出すようになった。DB にも `Db` にも依存しないので、
+  `src/bin/toasty.rs` は `toasty_cli::run()` を呼ぶだけにし、`build_db_lazy` は消した。
+  server-rs は bin が 2 つあるので `--bin server-rs` を付ける。flavor は `Toasty.toml` に書いた。
+- 0.12 は jiff 1.0 に上がった。utoipa 6 には jiff 1 向けの feature が無い（`jiff_0_2` のみ）ので、
+  レスポンスの `Timestamp` は `#[schema(value_type = String, format = DateTime)]` で出す（`openapi.json` は不変）。
 - `toasty::models!(crate::models::*)` は recursion limit で落ちた。モデルを列挙して回避。

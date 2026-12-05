@@ -23,6 +23,7 @@ pub struct Task {
     pub id: i64,
     pub description: String,
     pub done: bool,
+    #[schema(value_type = String, format = DateTime)]
     pub created_at: Timestamp,
 }
 

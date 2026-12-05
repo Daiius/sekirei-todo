@@ -19,3 +19,8 @@ snapshot_name = "0002_snapshot.toml"
 id = 1851818443269243894
 name = "0003_task_description_check.sql"
 snapshot_name = "0002_snapshot.toml"
+
+[[migrations]]
+id = 7849604171903273095
+name = "0004_foreign_keys_from_models.sql"
+snapshot_name = "0004_snapshot.toml"
