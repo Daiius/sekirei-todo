@@ -1,8 +1,13 @@
 //! SeaORM 2 のエンティティ (dense 形式)。
 //!
-//! ⚠ エンティティは「Rust から見た表の形」で、DB のスキーマはマイグレーション
-//! (`migration/`) が正典。両者は別々に書くので、ずれないよう人が揃える
-//! (Toasty のように片方から片方を生成する仕組みは無い)。
+//! **スキーマの正典はこのファイル。** `cargo run -- schema` がここから「あるべきスキーマ」の SQL を出し
+//! (`src/schema.rs`)、`scripts/generate-migration.sh` が前回のスナップショット (`schema/schema.sql`) との
+//! 差分を psqldef で計算して `migrations/` に SQL を書く。DB にだけ効く属性 (長さ・DEFAULT・CHECK) も
+//! ここに書く:
+//! - 長さ: `column_type = "String(StringLen::N(64))"`
+//! - DEFAULT: `default_expr = "Expr::current_timestamp()"` / `default_value = false`
+//! - CHECK: `extra = "CONSTRAINT <名前> CHECK (..)"` (列定義の末尾にそのまま連結される)
+//! - 列名の変更: `renamed_from = "old"` (psqldef の `-- @renamed from=old` 注釈に変換する)
 //!
 //! created_at / updated_at の初期値は DB の DEFAULT (CURRENT_TIMESTAMP) に任せ、INSERT では
 //! NotSet のまま送って RETURNING で受け取る。DEFAULT は UPDATE には効かないので、updated_at は
@@ -38,8 +43,11 @@ pub mod user {
         #[sea_orm(column_type = "Text", nullable)]
         pub image: Option<String>,
         /// 作り直すとその user の既存セッションがすべて無効になる (全端末ログアウト)。
+        #[sea_orm(column_type = "String(StringLen::N(64))")]
         pub auth_hash: String,
+        #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub created_at: TimeDateTimeWithTimeZone,
+        #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub updated_at: TimeDateTimeWithTimeZone,
         #[sea_orm(has_many)]
         pub accounts: HasMany<super::account::Entity>,
@@ -70,14 +78,17 @@ pub mod account {
     pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
+        #[sea_orm(indexed)]
         pub user_id: i64,
         #[sea_orm(belongs_to, from = "user_id", to = "id", on_delete = "Cascade")]
         pub user: BelongsTo<super::user::Entity>,
-        #[sea_orm(unique_key = "provider_account")]
+        #[sea_orm(column_type = "String(StringLen::N(32))", unique_key = "provider_account")]
         pub provider: String,
-        #[sea_orm(unique_key = "provider_account")]
+        #[sea_orm(column_type = "String(StringLen::N(255))", unique_key = "provider_account")]
         pub provider_account_id: String,
+        #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub created_at: TimeDateTimeWithTimeZone,
+        #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub updated_at: TimeDateTimeWithTimeZone,
     }
 
@@ -103,12 +114,19 @@ pub mod task {
     pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
+        #[sea_orm(indexed)]
         pub user_id: i64,
         #[sea_orm(belongs_to, from = "user_id", to = "id", on_delete = "Cascade")]
         pub user: BelongsTo<super::user::Entity>,
-        #[sea_orm(column_type = "Text")]
+        // 上限は文字数 (char_length) で守る。1〜512 の両端を 1 か所で表すため CHECK にまとめる。
+        #[sea_orm(
+            column_type = "Text",
+            extra = "CONSTRAINT tasks_description_check CHECK (char_length(description) BETWEEN 1 AND 512)"
+        )]
         pub description: String,
+        #[sea_orm(default_value = false)]
         pub done: bool,
+        #[sea_orm(default_expr = "Expr::current_timestamp()")]
         pub created_at: TimeDateTimeWithTimeZone,
     }
 

@@ -4,6 +4,7 @@ pub mod config;
 pub mod entities;
 pub mod error;
 pub mod migration;
+pub mod schema;
 pub mod tasks;
 
 use anyhow::Context;

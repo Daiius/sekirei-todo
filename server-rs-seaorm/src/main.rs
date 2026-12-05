@@ -4,6 +4,8 @@
 //!   server-rs-seaorm migrate    マイグレーション (SeaORM Migrator + セッションテーブル) を適用して終了
 //!                               (使い捨てコンテナで明示的に実行する)
 //!   server-rs-seaorm openapi    OpenAPI spec (JSON) を stdout に出して終了 (DB 不要)
+//!   server-rs-seaorm schema     エンティティから desired スキーマの SQL を stdout に出して終了 (DB 不要)
+//!                               (scripts/generate-migration.sh が psqldef に渡す)
 
 use std::time::Duration;
 
@@ -27,7 +29,11 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", app::openapi().to_pretty_json()?);
             Ok(())
         }
-        Some(other) => anyhow::bail!("unknown command: {other} (serve | migrate | openapi)"),
+        Some("schema") => {
+            print!("{}", server_rs_seaorm::schema::desired_schema());
+            Ok(())
+        }
+        Some(other) => anyhow::bail!("unknown command: {other} (serve | migrate | openapi | schema)"),
     }
 }
 
