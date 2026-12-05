@@ -17,6 +17,10 @@ use oauth2::{
     basic::BasicClient,
 };
 use rand::{Rng, distr::Alphanumeric};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
+    Set,
+};
 use serde::{Deserialize, Serialize};
 use tower_sessions::Session;
 use utoipa::ToSchema;
@@ -25,8 +29,8 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     app::AppState,
     config::Config,
+    entities::{account, user},
     error::{AppError, AppResult, ErrorBody},
-    models::{Account, User},
 };
 
 const CSRF_STATE_KEY: &str = "oauth.github.state";
@@ -39,7 +43,7 @@ const AFTER_LOGIN: &str = "/tasks";
 // axum-login backend
 // ---------------------------------------------------------------------------
 
-/// セッションに載せるユーザ。Toasty のモデルそのものではなく、必要な列だけを持つ。
+/// セッションに載せるユーザ。エンティティの Model そのものではなく、必要な列だけを持つ。
 #[derive(Clone, Serialize, Deserialize)]
 pub struct AuthedUser {
     pub id: i64,
@@ -54,8 +58,8 @@ impl std::fmt::Debug for AuthedUser {
     }
 }
 
-impl From<User> for AuthedUser {
-    fn from(u: User) -> Self {
+impl From<user::Model> for AuthedUser {
+    fn from(u: user::Model) -> Self {
         Self { id: u.id, name: u.name, image: u.image, auth_hash: u.auth_hash }
     }
 }
@@ -83,7 +87,7 @@ pub struct Credentials {
 #[derive(Debug, thiserror::Error)]
 pub enum BackendError {
     #[error(transparent)]
-    Db(#[from] toasty::Error),
+    Db(#[from] DbErr),
     #[error(transparent)]
     Http(#[from] reqwest::Error),
     #[error("oauth token exchange: {0}")]
@@ -95,13 +99,13 @@ type GithubClient =
 
 #[derive(Clone)]
 pub struct Backend {
-    db: toasty::Db,
+    db: DatabaseConnection,
     github: GithubClient,
     http: reqwest::Client,
 }
 
 impl Backend {
-    pub fn new(db: toasty::Db, config: &Config) -> anyhow::Result<Self> {
+    pub fn new(db: DatabaseConnection, config: &Config) -> anyhow::Result<Self> {
         let github = BasicClient::new(ClientId::new(config.github_client_id.clone()))
             .set_client_secret(ClientSecret::new(config.github_client_secret.clone()))
             .set_auth_uri(AuthUrl::new("https://github.com/login/oauth/authorize".into())?)
@@ -164,8 +168,7 @@ impl AuthnBackend for Backend {
     }
 
     async fn get_user(&self, id: &UserId<Self>) -> Result<Option<AuthedUser>, BackendError> {
-        let mut db = self.db.clone();
-        Ok(User::filter_by_id(*id).first().exec(&mut db).await?.map(Into::into))
+        Ok(user::Entity::find_by_id(*id).one(&self.db).await?.map(Into::into))
     }
 }
 
@@ -176,32 +179,45 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 /// (provider, provider_account_id) で user を引き、無ければ user + account を作る。
 /// 既存なら表示名とアイコンだけ IdP の最新値に更新する。
 pub async fn upsert_user(
-    db: &toasty::Db,
+    db: &DatabaseConnection,
     provider: &str,
     provider_account_id: &str,
     name: String,
     image: Option<String>,
-) -> Result<User, toasty::Error> {
-    let mut db = db.clone();
-    if let Some(account) = Account::filter_by_provider_and_provider_account_id(provider, provider_account_id)
-        .first()
-        .exec(&mut db)
-        .await?
-    {
-        let mut user = User::get_by_id(&mut db, &account.user_id).await?;
-        if user.name != name || user.image != image {
-            toasty::update!(user { name, image }).exec(&mut db).await?;
+) -> Result<user::Model, DbErr> {
+    // users ⋈ accounts を 1 本の SELECT で引く (accounts の一意 index に当たる)。
+    let existing = user::Entity::find()
+        .inner_join(account::Entity)
+        .filter(account::Column::Provider.eq(provider))
+        .filter(account::Column::ProviderAccountId.eq(provider_account_id))
+        .one(db)
+        .await?;
+    if let Some(user) = existing {
+        if user.name == name && user.image == image {
+            return Ok(user);
         }
-        return Ok(user);
+        let mut am: user::ActiveModel = user.into();
+        am.name = Set(name);
+        am.image = Set(image);
+        // updated_at は entities の before_save が入れる。
+        return am.update(db).await;
     }
-    toasty::create!(User {
-        name,
-        image,
-        auth_hash: random_token(32),
-        accounts: [{ provider, provider_account_id }],
-    })
-    .exec(&mut db)
-    .await
+    // ネストした ActiveModel の save/insert は内部で begin() して commit するので、
+    // user と account は 1 トランザクションで入る (account の user_id は親の採番後に埋まる)。
+    // 同時ログインで (provider, provider_account_id) の一意制約に当たった場合は丸ごと
+    // ロールバックされ、エラーとして返る (Toasty 版と同じ扱い)。
+    let created = user::ActiveModel::builder()
+        .set_name(name)
+        .set_image(image)
+        .set_auth_hash(random_token(32))
+        .add_account(
+            account::ActiveModel::builder()
+                .set_provider(provider)
+                .set_provider_account_id(provider_account_id),
+        )
+        .insert(db)
+        .await?;
+    Ok(created.into())
 }
 
 fn random_token(len: usize) -> String {
@@ -359,5 +375,81 @@ mod dev {
         let user = upsert_user(&state.db, "dev", "dev-user", "Dev User".into(), None).await?;
         auth.login(&user.into()).await.map_err(|e| anyhow::anyhow!("{e}"))?;
         Ok(Redirect::to(AFTER_LOGIN))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! MockDatabase で、upsert_user が出す SQL とトランザクション境界を確かめる (DB 不要)。
+    use super::*;
+    use sea_orm::{DbBackend, MockDatabase};
+    use time::macros::datetime;
+
+    fn user_row(name: &str) -> user::Model {
+        user::Model {
+            id: 1,
+            name: name.into(),
+            image: None,
+            auth_hash: "h".into(),
+            created_at: datetime!(2026-12-06 00:00 UTC),
+            updated_at: datetime!(2026-12-06 00:00 UTC),
+        }
+    }
+
+    #[tokio::test]
+    async fn new_user_and_account_are_inserted_in_one_transaction() {
+        let db = MockDatabase::new(DbBackend::Postgres)
+            .append_query_results([Vec::<user::Model>::new()])
+            .append_query_results([[user_row("alice")]])
+            .append_query_results([[account::Model {
+                id: 10,
+                user_id: 1,
+                provider: "github".into(),
+                provider_account_id: "42".into(),
+                created_at: datetime!(2026-12-06 00:00 UTC),
+                updated_at: datetime!(2026-12-06 00:00 UTC),
+            }]])
+            .into_connection();
+        let u = upsert_user(&db, "github", "42", "alice".into(), None).await.unwrap();
+        assert_eq!(u.id, 1);
+
+        let log = db.into_transaction_log();
+        assert_eq!(log.len(), 2, "{log:#?}");
+        // 1 本目: 既存 account の検索 (トランザクション外の単発クエリ)
+        assert!(log[0].statements()[0].sql.starts_with("SELECT"));
+        // 2 本目: BEGIN .. COMMIT の中で INSERT users → INSERT accounts。
+        // 子 (accounts) の保存は入れ子の begin() になるので SAVEPOINT で囲まれる。
+        let sqls: Vec<&str> = log[1].statements().iter().map(|s| s.sql.as_str()).collect();
+        assert_eq!(sqls.first(), Some(&"BEGIN"), "{sqls:#?}");
+        assert_eq!(sqls.last(), Some(&"COMMIT"), "{sqls:#?}");
+        let inserts: Vec<&&str> = sqls.iter().filter(|s| s.starts_with("INSERT")).collect();
+        assert_eq!(inserts.len(), 2, "{sqls:#?}");
+        assert!(inserts[0].starts_with(r#"INSERT INTO "users""#), "{sqls:#?}");
+        assert!(inserts[1].starts_with(r#"INSERT INTO "accounts""#), "{sqls:#?}");
+    }
+
+    #[tokio::test]
+    async fn existing_user_update_touches_updated_at() {
+        let db = MockDatabase::new(DbBackend::Postgres)
+            .append_query_results([[user_row("old")]])
+            .append_query_results([[user_row("new")]])
+            .into_connection();
+        upsert_user(&db, "github", "42", "new".into(), None).await.unwrap();
+
+        let log = db.into_transaction_log();
+        let update = &log.last().unwrap().statements()[0].sql;
+        let set = update.split(" WHERE ").next().unwrap();
+        assert!(set.starts_with(r#"UPDATE "users" SET"#), "{update}");
+        assert!(set.contains(r#""updated_at""#), "{update}");
+        assert!(!set.contains(r#""auth_hash""#), "{update}");
+    }
+
+    #[tokio::test]
+    async fn unchanged_user_issues_no_update() {
+        let db = MockDatabase::new(DbBackend::Postgres)
+            .append_query_results([[user_row("same")]])
+            .into_connection();
+        upsert_user(&db, "github", "42", "same".into(), None).await.unwrap();
+        assert_eq!(db.into_transaction_log().len(), 1);
     }
 }

@@ -29,6 +29,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 utoipa = { version = "6", features = ["axum_extras", "time"] }
 utoipa-axum = "0.3"
 
+[dev-dependencies]
+# DB 無しで発行 SQL とトランザクション境界を確かめる (auth.rs のテスト)。
+sea-orm = { version = "2.0.4", default-features = false, features = ["mock"] }
+time = { version = "0.3", features = ["macros"] }
+
 [profile.release]
 codegen-units = 1
 lto = "thin"

@@ -23,8 +23,8 @@ pub enum AppError {
     Internal(#[from] anyhow::Error),
 }
 
-impl From<toasty::Error> for AppError {
-    fn from(e: toasty::Error) -> Self {
+impl From<sea_orm::DbErr> for AppError {
+    fn from(e: sea_orm::DbErr) -> Self {
         Self::Internal(e.into())
     }
 }

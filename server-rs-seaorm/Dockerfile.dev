@@ -1,0 +1,10 @@
+# dev 用。ソースは compose の develop.watch (sync+restart) で同期し、
+# 再起動のたびに `cargo run` が target ボリュームを使って差分ビルドする。
+FROM rust:1-slim-trixie
+
+WORKDIR /workspace/server-rs-seaorm
+ENV CARGO_TARGET_DIR=/cargo-target
+
+COPY server-rs-seaorm ./
+
+CMD ["cargo", "run", "--features", "dev-tools"]

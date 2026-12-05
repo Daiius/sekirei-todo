@@ -1,0 +1,66 @@
+# 実験: compose.rs.yml (Toasty 版) の上に重ねて、server-rs を SeaORM 版に差し替える差分。
+#
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-seaorm.yml up --build --watch
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-seaorm.yml run --rm server-rs-seaorm cargo run -q -- migrate
+#
+# Toasty 版の postgres / server-rs は profile "toasty" に退避して起動しない。
+# DB は Toasty 版と同じテーブル名 (users / accounts / tasks) を使うので、インスタンスごと分ける
+# (同じ DB に向けると SeaORM の初回マイグレーションが CREATE TABLE で衝突する)。
+services:
+  postgres:
+    profiles: ["toasty"]
+  server-rs:
+    profiles: ["toasty"]
+
+  postgres-seaorm:
+    image: postgres:18-alpine
+    container_name: sekirei-todo-postgres-seaorm
+    env_file:
+      - .env.postgres
+    # ホストには公開しない。触るときは `docker compose ... exec postgres-seaorm psql -U "$POSTGRES_USER"`。
+    volumes:
+      - pg-seaorm-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server-rs-seaorm:
+    build:
+      context: .
+      dockerfile: server-rs-seaorm/Dockerfile.dev
+    container_name: sekirei-todo-server-rs-seaorm
+    env_file:
+      - .env.postgres
+      - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
+    environment:
+      DB_HOST: postgres-seaorm
+      PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:-http://localhost:3000}'
+      RUST_LOG: 'info,server_rs_seaorm=debug,sea_orm=warn,sqlx=warn'
+    expose:
+      - "4000"
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      # Toasty 版とは別の target (同時にビルドしてもロックを取り合わない)。
+      - cargo-target-seaorm:/cargo-target
+    depends_on:
+      postgres-seaorm:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server-rs-seaorm
+          target: /workspace/server-rs-seaorm
+          ignore:
+            - target/
+
+  nextjs:
+    environment:
+      API_URL: 'http://server-rs-seaorm:4000'
+    depends_on: !override
+      - server-rs-seaorm
+
+volumes:
+  pg-seaorm-data:
+  cargo-target-seaorm:

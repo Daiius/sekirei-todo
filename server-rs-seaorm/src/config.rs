@@ -13,7 +13,7 @@ pub struct Config {
 }
 
 impl Config {
-    /// DB 接続先だけを読む (migrate / openapi / toasty CLI 用)。
+    /// DB 接続先だけを読む (migrate 用)。
     pub fn database_url() -> anyhow::Result<String> {
         if let Ok(url) = std::env::var("DATABASE_URL") {
             return Ok(url);

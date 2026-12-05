@@ -1,0 +1,16 @@
+# 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
+# dev-tools feature は付けない = dev 用ログインは入らない。
+FROM rust:1-slim-trixie AS build
+WORKDIR /src
+COPY server-rs-seaorm ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked --bin server-rs-seaorm \
+ && cp target/release/server-rs-seaorm /server-rs-seaorm
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build /server-rs-seaorm /server-rs-seaorm
+EXPOSE 4000
+# 引数なし = serve。マイグレーションは使い捨てコンテナで `migrate` を渡す
+# (SeaORM の Migrator とセッションテーブルの作成を両方行う)。
+ENTRYPOINT ["/server-rs-seaorm"]

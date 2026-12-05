@@ -3,6 +3,26 @@
 //! ⚠ エンティティは「Rust から見た表の形」で、DB のスキーマはマイグレーション
 //! (`migration/`) が正典。両者は別々に書くので、ずれないよう人が揃える
 //! (Toasty のように片方から片方を生成する仕組みは無い)。
+//!
+//! created_at / updated_at の初期値は DB の DEFAULT (CURRENT_TIMESTAMP) に任せ、INSERT では
+//! NotSet のまま送って RETURNING で受け取る。DEFAULT は UPDATE には効かないので、updated_at は
+//! `before_save` で入れる (Toasty の `#[update(Timestamp::now())]` に相当)。
+
+use sea_orm::{ActiveModelTrait, DbErr, EntityTrait, Value};
+
+/// UPDATE のときだけ `col` を現在時刻にする。何も変わっていない ActiveModel には触らない
+/// (触ると、本来 no-op の update が UPDATE を発行するようになる)。
+/// 列は `Column` 値で動的に指すので、型の不一致は実行時 (`try_set` の DbErr::Type) にしか分からない。
+fn touch<A: ActiveModelTrait>(
+    mut am: A,
+    insert: bool,
+    col: <A::Entity as EntityTrait>::Column,
+) -> Result<A, DbErr> {
+    if !insert && am.is_changed() {
+        am.try_set(col, Value::from(time::OffsetDateTime::now_utc()))?;
+    }
+    Ok(am)
+}
 
 pub mod user {
     use sea_orm::entity::prelude::*;
@@ -27,7 +47,17 @@ pub mod user {
         pub tasks: HasMany<super::task::Entity>,
     }
 
-    impl ActiveModelBehavior for ActiveModel {}
+    // ⚠ ActiveModelBehavior は async_trait のトレイトなので、hook を書くなら impl 側にも
+    // 属性が要る (rustdoc の例には付いておらず、E0195 になる)。
+    #[async_trait::async_trait]
+    impl ActiveModelBehavior for ActiveModel {
+        async fn before_save<C>(self, _db: &C, insert: bool) -> Result<Self, DbErr>
+        where
+            C: ConnectionTrait,
+        {
+            super::touch(self, insert, Column::UpdatedAt)
+        }
+    }
 }
 
 pub mod account {
@@ -51,7 +81,17 @@ pub mod account {
         pub updated_at: TimeDateTimeWithTimeZone,
     }
 
-    impl ActiveModelBehavior for ActiveModel {}
+    // ⚠ ActiveModelBehavior は async_trait のトレイトなので、hook を書くなら impl 側にも
+    // 属性が要る (rustdoc の例には付いておらず、E0195 になる)。
+    #[async_trait::async_trait]
+    impl ActiveModelBehavior for ActiveModel {
+        async fn before_save<C>(self, _db: &C, insert: bool) -> Result<Self, DbErr>
+        where
+            C: ConnectionTrait,
+        {
+            super::touch(self, insert, Column::UpdatedAt)
+        }
+    }
 }
 
 pub mod task {
