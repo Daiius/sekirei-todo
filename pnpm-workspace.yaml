@@ -16,3 +16,8 @@ catalog:
 # npm に公開されてから 3 日 (4320 分) 経っていないバージョンは選択しない。
 # 公開直後の不正パッケージ / 事故リリースを踏まないための猶予。
 minimumReleaseAge: 4320
+
+overrides:
+  # GHSA-c859-jr93-m5j4 / Dependabot #47 (minimatch@10.2.6) のため、親を minimatch ^11 を使う版へ上げる。
+  # honox → precinct → detective-typescript (^8.58.2) 経由。detective-typescript の解決先が 8.73 以上になったら外す。
+  "@typescript-eslint/typescript-estree": ^8.73.0
