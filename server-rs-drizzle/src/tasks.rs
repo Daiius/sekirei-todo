@@ -20,7 +20,7 @@ use crate::{
     auth::CurrentUser,
     db::Db,
     error::{AppError, AppJson, AppResult, ErrorBody},
-    schema::{InsertTasks, Schema, SelectTasks, UpdateTasks},
+    schema::{InsertTasks, Schema, SelectTasks, UpdateTasks, tasks_returning},
 };
 
 const DESCRIPTION_MAX: usize = 512;
@@ -129,7 +129,7 @@ async fn create_task(
     let task: SelectTasks = db
         .insert(tasks)
         .value(InsertTasks::new(user.id, body.description))
-        .returning(())
+        .returning(tasks_returning(tasks))
         .get()
         .await?
         .ok_or_else(|| anyhow::anyhow!("INSERT .. RETURNING returned no row"))?;
@@ -174,7 +174,7 @@ async fn update_task(
         .update(tasks)
         .set(set)
         .r#where(and(eq(tasks.id, id), eq(tasks.user_id, user.id)))
-        .returning(())
+        .returning(tasks_returning(tasks))
         .get()
         .await?;
     Ok(Json(task.ok_or(AppError::NotFound)?.into()))

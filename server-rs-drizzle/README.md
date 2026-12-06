@@ -130,6 +130,13 @@ pnpm rsd:generate <name>                  # = server-rs-drizzle/scripts/drizzle.
   `PostgresUpdateValue::Null` を明示する（`src/auth.rs` の `upsert_user`）。
 - **`UpdateX` は「1 列以上 set した」ことを型で持つ。** 空の `SET` を書けないのは安全だが、`Option` の
   組み合わせで部分更新するには `match` で分岐する（`src/tasks.rs` の `update_task`。Toasty 版と同じ 4 分岐）。
+- ⚠ **`.returning(())` は `RETURNING *` を出し、行を `SelectX` のフィールド順に位置で読む。**
+  `ALTER TABLE .. ADD COLUMN` で足した列は DB では末尾に付くので、構造体の途中に足すと読む位置がずれる
+  （`due_at` を足した後の `POST /tasks` が `error deserializing column 5` の 500 になった）。型が同じ列どうしなら
+  エラーにならず値が入れ替わる。`src/schema.rs` の `users_returning` / `tasks_returning` で列を明示して使う。
+  明示した列は位置ごとの型がコンパイル時に照合されるが、同じ型（`id` と `user_id` など）の入れ替えは通るので、
+  `schema::tests::returning_matches_select` が `select(())` の列リストと文字列で突き合わせる。
+  なお `.returning(tasks)`（テーブルを渡す）は `RETURNING "tasks"`（行型の 1 列）になり、これも使えない。
 - **`updated_at` の自動更新が無い。** `$onUpdate` 相当は無く、更新するコードで `with_updated_at(now)` を書く。
 - **join で片方のテーブルの列だけ受けるには `#[derive(PostgresFromRow)]` の struct を別に書く**
   （`UserRow`。`SelectUsers` をそのまま受け取れない）。

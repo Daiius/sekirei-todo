@@ -99,9 +99,107 @@ pub struct Schema {
     pub tasks_user_id: TasksUserId,
 }
 
+// ---------------------------------------------------------------------------
+// RETURNING の列リスト
+// ---------------------------------------------------------------------------
+//
+// ⚠ `.returning(())` は使わない。`RETURNING *` を出し、行を `SelectX` のフィールド順に **位置で** 読む。
+// ALTER TABLE ADD COLUMN で足した列は DB の物理順では末尾に付くので、構造体の途中に足すとずれる
+// (型が違えば decode エラー、同じ型なら黙って値が入れ替わる)。
+// 列を明示すれば SQL の並びが構造体の並びになり、各位置の型もコンパイル時に照合される。
+// 同じ型どうしの入れ替えは型では捕まらないので、`tests::returning_matches_select` で
+// `select(())` (構造体から生成される列リスト) と文字列で突き合わせる。
+
+/// `INSERT/UPDATE .. RETURNING` で `SelectUsers` を受け取るための列。並びは `Users` のフィールド順。
+pub fn users_returning(
+    t: Users,
+) -> (
+    users::Id,
+    users::Name,
+    users::Image,
+    users::AuthHash,
+    users::CreatedAt,
+    users::UpdatedAt,
+) {
+    (
+        t.id,
+        t.name,
+        t.image,
+        t.auth_hash,
+        t.created_at,
+        t.updated_at,
+    )
+}
+
+/// `INSERT/UPDATE .. RETURNING` で `SelectTasks` を受け取るための列。並びは `Tasks` のフィールド順。
+pub fn tasks_returning(
+    t: Tasks,
+) -> (
+    tasks::Id,
+    tasks::UserId,
+    tasks::Description,
+    tasks::Done,
+    tasks::DueAt,
+    tasks::CreatedAt,
+) {
+    (
+        t.id,
+        t.user_id,
+        t.description,
+        t.done,
+        t.due_at,
+        t.created_at,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use drizzle::migrations::{Schema as _, Snapshot, diff};
+
+    /// RETURNING の列リストが `select(())` の列リスト (= 構造体のフィールド順) と一致し、
+    /// `RETURNING *` になっていないこと。DB 不要。
+    #[test]
+    fn returning_matches_select() {
+        use super::*;
+        use drizzle::core::ToSQL;
+        use drizzle::postgres::builder::QueryBuilder;
+
+        fn after<'s>(sql: &'s str, kw: &str) -> &'s str {
+            sql.split_once(kw)
+                .unwrap_or_else(|| panic!("{kw} が無い: {sql}"))
+                .1
+        }
+        let qb = QueryBuilder::new::<Schema>();
+        let Schema { users, tasks, .. } = Schema::new();
+
+        let select = qb.select(()).from(users).to_sql().sql();
+        let select_cols = after(&select, "SELECT ")
+            .split(" FROM ")
+            .next()
+            .unwrap()
+            .to_owned();
+        let insert = qb
+            .insert(users)
+            .value(InsertUsers::new("n", "h"))
+            .returning(users_returning(users))
+            .to_sql()
+            .sql();
+        assert_eq!(after(&insert, " RETURNING "), select_cols);
+
+        let select = qb.select(()).from(tasks).to_sql().sql();
+        let select_cols = after(&select, "SELECT ")
+            .split(" FROM ")
+            .next()
+            .unwrap()
+            .to_owned();
+        let insert = qb
+            .insert(tasks)
+            .value(InsertTasks::new(1i64, "d"))
+            .returning(tasks_returning(tasks))
+            .to_sql()
+            .sql();
+        assert_eq!(after(&insert, " RETURNING "), select_cols);
+    }
 
     /// schema.rs を変えたのに `drizzle generate` を回していない、を検出する。
     /// コンパイルされたスキーマ (proc macro 側) と、CLI が書いた最新の snapshot.json (構文解析側) を

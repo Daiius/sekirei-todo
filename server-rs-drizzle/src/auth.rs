@@ -32,7 +32,9 @@ use crate::{
     config::Config,
     db::{Db, Pool, PoolError},
     error::{AppError, AppResult, ErrorBody},
-    schema::{InsertAccounts, InsertUsers, Schema, SelectUsers, UpdateUsers, Users},
+    schema::{
+        InsertAccounts, InsertUsers, Schema, SelectUsers, UpdateUsers, Users, users_returning,
+    },
 };
 
 const CSRF_STATE_KEY: &str = "oauth.github.state";
@@ -243,7 +245,7 @@ pub async fn upsert_user(
             .update(users)
             .set(set)
             .r#where(eq(users.id, user.id))
-            .returning(())
+            .returning(users_returning(users))
             .get()
             .await?;
         // 読んでから更新までの間に user が消された場合。
@@ -257,7 +259,7 @@ pub async fn upsert_user(
         let user: SelectUsers = tx
             .insert(users)
             .value(InsertUsers::new(name, auth_hash).with_image(image))
-            .returning(())
+            .returning(users_returning(users))
             .get()
             .await?
             .ok_or(DrizzleError::NotFound)?;
