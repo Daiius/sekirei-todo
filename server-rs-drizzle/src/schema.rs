@@ -70,6 +70,7 @@ pub struct Tasks {
     pub description: String,
     #[column(default = false)]
     pub done: bool,
+    pub due_at: Option<OffsetDateTime>,
     #[column(default = now())]
     pub created_at: OffsetDateTime,
 }
