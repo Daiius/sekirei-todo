@@ -1,0 +1,41 @@
+[package]
+name = "server-rs-drizzle"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# dev 専用: OAuth を通さずにログイン済みにするエンドポイント (/api/auth/dev-login)。
+dev-tools = []
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["macros"] }
+axum-login = "0.19"
+deadpool = { version = "0.12", default-features = false, features = ["managed", "rt_tokio_1"] }
+drizzle = { version = "=0.5.0", features = ["tokio-postgres", "time"] }
+hex = "0.4"
+oauth2 = { version = "5", default-features = false, features = ["reqwest", "rustls-tls"] }
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tokio-postgres = { version = "0.7", features = ["with-time-0_3"] }
+tower-sessions = { version = "0.15", default-features = false, features = ["axum-core"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+utoipa = { version = "6", features = ["axum_extras", "time"] }
+utoipa-axum = "0.3"
+
+[dev-dependencies]
+time = { version = "0.3", features = ["macros"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

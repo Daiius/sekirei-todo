@@ -1,0 +1,65 @@
+# 実験: compose.rs.yml (Toasty 版) の上に重ねて、server-rs を drizzle-rs 版に差し替える差分。
+#
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-drizzle.yml up --build --watch
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-drizzle.yml exec server-rs-drizzle cargo run -q --features dev-tools -- migrate
+#
+# Toasty 版の postgres / server-rs は profile "toasty" に退避して起動しない。
+# DB は Toasty 版と同じテーブル名 (users / accounts / sessions / tasks) を使うので、インスタンスごと分ける。
+services:
+  postgres:
+    profiles: ["toasty"]
+  server-rs:
+    profiles: ["toasty"]
+
+  postgres-drizzle:
+    image: postgres:18-alpine
+    container_name: sekirei-todo-postgres-drizzle
+    env_file:
+      - .env.postgres
+    # ホストには公開しない。触るときは `docker compose ... exec postgres-drizzle psql -U "$POSTGRES_USER"`。
+    volumes:
+      - pg-drizzle-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server-rs-drizzle:
+    build:
+      context: .
+      dockerfile: server-rs-drizzle/Dockerfile.dev
+    container_name: sekirei-todo-server-rs-drizzle
+    env_file:
+      - .env.postgres
+      - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
+    environment:
+      DB_HOST: postgres-drizzle
+      PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:-http://localhost:3000}'
+      RUST_LOG: 'info,server_rs_drizzle=debug,drizzle=warn'
+    expose:
+      - "4000"
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      # 他の実装とは別の target (同時にビルドしてもロックを取り合わない)。
+      - cargo-target-drizzle:/cargo-target
+    depends_on:
+      postgres-drizzle:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server-rs-drizzle
+          target: /workspace/server-rs-drizzle
+          ignore:
+            - target/
+
+  nextjs:
+    environment:
+      API_URL: 'http://server-rs-drizzle:4000'
+    depends_on: !override
+      - server-rs-drizzle
+
+volumes:
+  pg-drizzle-data:
+  cargo-target-drizzle:
