@@ -14,7 +14,6 @@ export const Header = async () => {
 }
 
 const HeaderStatus = async () => {
-  'use cache: private'
   const session = await getSession();
   return session?.user
     ? <>
