@@ -40,6 +40,10 @@ pnpm rs:openapi        # openapi.json を出し、nextjs の api-schema.d.ts を
 
 Toasty は crates.io 版ではなく、ローカルフォークを `Cargo.toml` の `[patch.crates-io]` で使う。
 
+フォークは GitHub の [Daiius/toasty](https://github.com/Daiius/toasty) に `sekirei/*` ブランチとして置いてある
+（上流への PR は出していない）。このリポジトリを clone してビルドするには、隣に置く:
+`git clone -b sekirei/main https://github.com/Daiius/toasty ../toasty`。
+
 - 置き場所: このリポジトリと並べた `../toasty`（`server-rs/` から `../../toasty/crates/<crate>`）。
   上流 tokio-rs/toasty の v0.12.0（`ff2650e`）から切った **`sekirei/main` ブランチ**。
   中身は `sekirei/fixes`（0.11 時代の修正 2 件）の cherry-pick と、FK 生成の `sekirei/fk` のマージ。
@@ -59,7 +63,7 @@ Toasty は crates.io 版ではなく、ローカルフォークを `Cargo.toml` 
   ただしスキーマは `TEXT` + `CHECK` のまま変えていない（上限はアプリ側の文字数と DB の `CHECK` で守る）。
 - **`#[belongs_to]` から FOREIGN KEY は生成されなかった**（関連はアプリ層で扱う）。
   0.11 の間は手書きマイグレーション（`0001_foreign_keys.sql`、名前は `*_user_id_fkey`）で張っていた。
-  → **フォークで実装（上流 issue #366 の設計。上流には未提出）**: `sekirei/fk`。
+  → **フォークで実装（上流 issue で議論されている設計に沿う。上流には未提出）**: `sekirei/fk`。
   PostgreSQL では `#[belongs_to]` ごとに `fk_<table>_<列>` の FK を生成し、既定は
   `ON DELETE RESTRICT ON UPDATE RESTRICT`。モデルには `foreign_key(on_delete = cascade)` を付けた。
   - 移行（`0004_foreign_keys_from_models.sql`）: 生成された `ADD CONSTRAINT` の前に、
