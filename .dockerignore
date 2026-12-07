@@ -14,3 +14,4 @@ server-ts/scripts
 # Rust のビルド成果物 (巨大)
 server-rs/target
 server-rs-seaorm/target
+server-rs-topcoat/target

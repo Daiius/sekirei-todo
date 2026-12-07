@@ -28,6 +28,8 @@
     "dev:rsd:down": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-drizzle.yml down",
     "rsd:migrate": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-drizzle.yml exec server-rs-drizzle cargo run -q --features dev-tools -- migrate",
     "rsd:generate": "server-rs-drizzle/scripts/drizzle.sh generate --name",
+    "dev:rst": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch",
+    "dev:rst:down": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml down",
     "rs:openapi":"cd server-rs && cargo run -q -- openapi > openapi.json && pnpm --dir ../nextjs gen:api"
   }
 }

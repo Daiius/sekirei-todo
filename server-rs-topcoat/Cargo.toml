@@ -1,0 +1,52 @@
+[package]
+name = "server-rs-topcoat"
+version = "0.1.0"
+edition = "2024"
+# topcoat 0.12 の要件
+rust-version = "1.99"
+publish = false
+
+[features]
+# dev 専用: OAuth を通さずにログイン済みにする (/api/auth/dev-login)。server-rs の同名 feature を
+# 有効にするだけで、ルート自体は server-rs の browser_router に入る。本番イメージは付けない。
+dev-tools = ["server-rs/dev-tools"]
+
+[dependencies]
+# モデル・認証 backend・セッションストア・設定は server-rs をそのまま使う (コピーしない)。
+server-rs = { path = "../server-rs" }
+anyhow = "1"
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
+toasty = { version = "0.12", default-features = false, features = ["postgresql", "jiff", "migration"] }
+tower-sessions = { version = "0.15", default-features = false }
+# 既定 feature (font / icon / metadata / cookie / session 等) は使わず、要るものだけ選ぶ。
+# - runtime + asset: shard による一覧の部分更新。ブラウザ側スクリプトは `topcoat asset bundle` で配る。
+# - tower: axum のルータと tower の層 (tower-sessions / axum-login) をそのまま差し込むため。
+topcoat = { version = "=0.12.1", default-features = false, features = ["router", "view", "serve", "tower", "runtime", "asset"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+# テストは外部 DB を使わず、Toasty の SQLite (メモリ上) にモデルから直接スキーマを作る。
+# dev-tools は dev-login でログイン済みの状態を作るため (テストのビルドにだけ効く)。
+server-rs = { path = "../server-rs", features = ["dev-tools"] }
+toasty = { version = "0.12", default-features = false, features = ["sqlite", "postgresql", "jiff", "migration"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true
+
+# server-rs と同じ Toasty のローカルフォーク。[patch] はルートのマニフェストでしか効かないので、
+# ここにも同じものを書く (server-rs/Cargo.toml の注記を参照)。
+[patch.crates-io]
+toasty = { path = "../../toasty/crates/toasty" }
+toasty-cli = { path = "../../toasty/crates/toasty-cli" }
+toasty-core = { path = "../../toasty/crates/toasty-core" }
+toasty-macros = { path = "../../toasty/crates/toasty-macros" }
+toasty-sql = { path = "../../toasty/crates/toasty-sql" }
+toasty-driver-mysql = { path = "../../toasty/crates/toasty-driver-mysql" }
+toasty-driver-postgresql = { path = "../../toasty/crates/toasty-driver-postgresql" }
+toasty-driver-sqlite = { path = "../../toasty/crates/toasty-driver-sqlite" }
+toasty-driver-turso = { path = "../../toasty/crates/toasty-driver-turso" }

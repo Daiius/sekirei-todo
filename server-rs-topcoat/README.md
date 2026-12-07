@@ -1,0 +1,75 @@
+# server-rs-topcoat（実験）
+
+sekirei-todo を **Topcoat（Rust の SSR フレームワーク）だけで描く**実験。Next.js（Vercel）と
+API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返す。縦切りの試作で、画面は
+`/`（ログイン導線）と `/tasks`（一覧・追加・完了切り替え・削除）だけ。
+
+## 構成
+
+| 役割 | 採用 | 補足 |
+|---|---|---|
+| HTML / ルーティング | topcoat `=0.12.1`（`router` `view` `serve` `tower` `runtime` `asset`） | 既定 feature は切って必要分だけ選ぶ |
+| モデル・認証・セッション | **server-rs を path 依存で再利用** | `models` / `auth::Backend` / `ToastySessionStore` / `Config` をそのまま使う |
+| DB | server-rs と同じ Postgres・同じスキーマ | マイグレーションは持たない（server-rs の `migrate` で適用済みの DB に繋ぐ） |
+
+server-rs 側には挙動を変えない公開だけを足した（`app::auth_layer` の切り出し、
+`tasks::{DESCRIPTION_MAX, validate_description, list_for_user, owned_task}` の公開）。
+`server-rs openapi` の出力は変わらない。
+
+### server-rs との継ぎ目
+
+- **セッション・認証の層**: server-rs の `auth_layer`（tower-sessions + axum-login）を
+  `topcoat::router::tower::TowerLayer` で包んで最も外側に置く。cookie の名前・属性
+  （`__Host-` 接頭辞・`SameSite=Lax`・`HttpOnly`・30 日の非活動期限）は server-rs と同一。
+- **OAuth / dev-login**: server-rs の axum ルータ（`auth::browser_router`）を
+  `TowerRoute::any("/api/auth/{*rest}", ...)` で載せる。
+- **ハンドラからの読み出し**: `AuthSession` は `request::extensions(cx)`、Toasty の `Db` は
+  `RouterBuilder::with(db)` で登録して `context::<toasty::Db>(cx)` で読む。
+- ⚠ tower-sessions は内側が `Err` を返すとセッションの保存と Set-Cookie を飛ばす。
+  Topcoat はリダイレクトも `Err` で返すことがあるので、`#[layer("/")]` で `Err` を応答に
+  変換してから tower 層に返している（`render_errors`）。
+
+### 一覧の更新（shard）
+
+2 段構え。shard は 1 つだけで入れ子にしない。
+
+1. **土台（JS 無し）**: 素の `<form method="post">` → 303 → `GET /tasks`。
+   追加の文字数違反（1〜512 文字）は同じ画面を 422 で描き直し、入力を残してエラーを出す。
+2. **上乗せ（JS あり）**: 各フォームの `@submit` で送信を止めて `#[procedure]` を呼び、
+   shard（`/_shard/tasks`）の `rev` signal を 1 増やす。サーバがその shard だけを描き直す。
+   検証エラーは procedure が文言で返し、`error` signal 経由で shard の中に出る。
+
+ブラウザ側ランタイム（`topcoat.js`）は `topcoat asset bundle`（topcoat-cli）で実行ファイルの
+隣の `assets/` に書き出す。無いと起動しない。
+
+## コマンド（リポジトリルートで）
+
+```sh
+pnpm dev:rst          # postgres + server-rs + nextjs + server-rs-topcoat（http://localhost:3200）
+pnpm rs:migrate       # スキーマは server-rs のマイグレーションで作る
+pnpm dev:rst:down
+```
+
+- dev ログイン: `http://localhost:3200/api/auth/dev-login`（`dev-tools` feature のときだけ存在）。
+- GitHub OAuth の callback は `<PUBLIC_ORIGIN>/api/auth/callback/github`。
+  ローカルでは `http://localhost:3200/...` になるので、使うなら別の OAuth App が要る。
+- `TOPCOAT_BIND`（既定 `3200`）でホスト側のポート、`TOPCOAT_PUBLIC_ORIGIN` で公開オリジンを変える。
+
+## 検査
+
+```sh
+cd server-rs-topcoat
+cargo test            # 外部 DB 不要（Toasty の SQLite をメモリ上に作り、ルータ全体を通す）
+cargo clippy --all-targets
+```
+
+## Topcoat で踏んだこと（0.12.1）
+
+- 0.11 の `RouterBuilder::app_context` は `with` になった。`.runtime()` は `.layer(RuntimeLayer::new())`。
+- `topcoat asset bundle` は cargo の feature を渡せない。dev では feature 無しで書き出してから
+  `cargo run --features dev-tools` で作り直す（アセット ID は topcoat-runtime 側の宣言で決まる）。
+- `view!` に `bool` を属性値として渡すと HTML の真偽属性になる（`true` は値なし、`false` は省略）。
+  `value=` や `aria-invalid=` には文字列を渡す。
+- フォーム送信はランタイムが横取りしない（文書全体の再読み込みになる）。部分更新には
+  `@submit` で `prevent_default()` して procedure を呼ぶ必要がある。
+- shard の endpoint にはページの guard が効かない。shard と procedure の中でログインを確かめる。

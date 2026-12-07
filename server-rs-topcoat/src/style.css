@@ -1,0 +1,40 @@
+/* sekirei-todo (Topcoat 版) の最小スタイル。ビルド工程は持たない。 */
+:root {
+  --fg: #1f2933;
+  --muted: #616e7c;
+  --accent: #2f6f8f;
+  --danger: #b42318;
+  --line: #d9e2ec;
+  font-family: system-ui, sans-serif;
+  color: var(--fg);
+}
+body { margin: 0; background: #f7f9fb; }
+main { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+.site-header {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.75rem 1rem; background: #fff; border-bottom: 1px solid var(--line);
+}
+.site-header .brand { font-weight: 700; color: var(--accent); text-decoration: none; margin-right: auto; }
+.site-header .who { color: var(--muted); }
+.site-header form { margin: 0; }
+.landing { text-align: center; padding: 3rem 0; }
+.button, button[type="submit"]:not(.link):not(.check) {
+  display: inline-block; padding: 0.5rem 1rem; border: 0; border-radius: 0.375rem;
+  background: var(--accent); color: #fff; text-decoration: none; font: inherit; cursor: pointer;
+}
+button.link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+button.link.danger { color: var(--danger); }
+.new-task { display: flex; gap: 0.5rem; align-items: flex-start; }
+.new-task textarea { flex: 1; font: inherit; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; }
+.new-task textarea[aria-invalid="true"] { border-color: var(--danger); }
+.error { color: var(--danger); }
+.empty { color: var(--muted); }
+.task-list { list-style: none; padding: 0; }
+.task {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.5rem; background: #fff; border: 1px solid var(--line); border-radius: 0.375rem; margin-bottom: 0.5rem;
+}
+.task form { margin: 0; }
+.task .description { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task.done .description { color: var(--muted); text-decoration: line-through; }
+button.check { background: none; border: 0; font-size: 1.25rem; cursor: pointer; padding: 0; }
