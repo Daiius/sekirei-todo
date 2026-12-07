@@ -47,19 +47,19 @@ codegen-units = 1
 lto = "thin"
 strip = true
 
-# Toasty はローカルフォークを使う (tokio-rs/toasty の v0.12.0 から切った `sekirei/main`
+# Toasty は GitHub に置いたフォークを使う (tokio-rs/toasty の v0.12.0 から切った `sekirei/main`
 # ブランチ)。上流に未提出の修正 (varchar の文字数検査 / Builder::connect_lazy /
 # #[belongs_to] からの FOREIGN KEY 生成) を含む。
-# このリポジトリと同じ親ディレクトリに `toasty/` として置く前提。コンテナ内では
-# dev (compose.rs.yml のマウント) も本番 (Dockerfile.prod の COPY) も `/toasty` に置く。
+# 使う commit は Cargo.lock が固定する。フォークを更新したら `cargo update -p toasty` で追随する
+# (同じ git ソースの crate はまとめて上がる)。手元のフォークで試す方法は README を参照。
 # Cargo.lock に載る toasty 系 crate はすべて差し替える (片方だけ registry 版が残らないように)。
 [patch.crates-io]
-toasty = { path = "../../toasty/crates/toasty" }
-toasty-cli = { path = "../../toasty/crates/toasty-cli" }
-toasty-core = { path = "../../toasty/crates/toasty-core" }
-toasty-macros = { path = "../../toasty/crates/toasty-macros" }
-toasty-sql = { path = "../../toasty/crates/toasty-sql" }
-toasty-driver-mysql = { path = "../../toasty/crates/toasty-driver-mysql" }
-toasty-driver-postgresql = { path = "../../toasty/crates/toasty-driver-postgresql" }
-toasty-driver-sqlite = { path = "../../toasty/crates/toasty-driver-sqlite" }
-toasty-driver-turso = { path = "../../toasty/crates/toasty-driver-turso" }
+toasty = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-cli = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-core = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-macros = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-sql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-mysql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-postgresql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-sqlite = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-turso = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }

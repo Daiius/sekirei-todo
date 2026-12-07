@@ -3854,6 +3854,7 @@ dependencies = [
 [[package]]
 name = "toasty"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "bit-set",
@@ -3885,6 +3886,7 @@ dependencies = [
 [[package]]
 name = "toasty-core"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "bit-set",
@@ -3905,6 +3907,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-mysql"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "jiff",
@@ -3920,6 +3923,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-postgresql"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "fallible-iterator 0.2.0",
@@ -3944,6 +3948,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-sqlite"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "indexmap",
@@ -3958,6 +3963,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-turso"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "async-trait",
  "serde",
@@ -3972,6 +3978,7 @@ dependencies = [
 [[package]]
 name = "toasty-macros"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "heck",
  "indexmap",
@@ -3985,6 +3992,7 @@ dependencies = [
 [[package]]
 name = "toasty-sql"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"
 dependencies = [
  "jiff",
  "serde",
@@ -5647,3 +5655,4 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 [[patch.unused]]
 name = "toasty-cli"
 version = "0.12.0"
+source = "git+https://github.com/Daiius/toasty?branch=sekirei%2Fmain#90b547cc293e07e0a186f3998cd37905d430b96b"

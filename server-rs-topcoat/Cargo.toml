@@ -38,15 +38,15 @@ codegen-units = 1
 lto = "thin"
 strip = true
 
-# server-rs と同じ Toasty のローカルフォーク。[patch] はルートのマニフェストでしか効かないので、
+# server-rs と同じ Toasty のフォーク (GitHub の `sekirei/main`)。[patch] はルートのマニフェストでしか効かないので、
 # ここにも同じものを書く (server-rs/Cargo.toml の注記を参照)。
 [patch.crates-io]
-toasty = { path = "../../toasty/crates/toasty" }
-toasty-cli = { path = "../../toasty/crates/toasty-cli" }
-toasty-core = { path = "../../toasty/crates/toasty-core" }
-toasty-macros = { path = "../../toasty/crates/toasty-macros" }
-toasty-sql = { path = "../../toasty/crates/toasty-sql" }
-toasty-driver-mysql = { path = "../../toasty/crates/toasty-driver-mysql" }
-toasty-driver-postgresql = { path = "../../toasty/crates/toasty-driver-postgresql" }
-toasty-driver-sqlite = { path = "../../toasty/crates/toasty-driver-sqlite" }
-toasty-driver-turso = { path = "../../toasty/crates/toasty-driver-turso" }
+toasty = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-cli = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-core = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-macros = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-sql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-mysql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-postgresql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-sqlite = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-turso = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }

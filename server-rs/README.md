@@ -36,24 +36,36 @@ pnpm rs:openapi        # openapi.json を出し、nextjs の api-schema.d.ts を
 - dev ログイン: `/api/auth/dev-login` を踏むと固定の dev ユーザでログインする。
   **`dev-tools` feature のときだけコンパイルされる**（`Dockerfile.prod` は付けない）。
 
-## Toasty のローカルフォーク
+## Toasty のフォーク
 
-Toasty は crates.io 版ではなく、ローカルフォークを `Cargo.toml` の `[patch.crates-io]` で使う。
+Toasty は crates.io 版ではなく、GitHub に置いたフォーク [Daiius/toasty](https://github.com/Daiius/toasty) を
+`Cargo.toml` の `[patch.crates-io]` で使う（`git` + `branch = "sekirei/main"`）。上流への PR は出していない。
 
-フォークは GitHub の [Daiius/toasty](https://github.com/Daiius/toasty) に `sekirei/*` ブランチとして置いてある
-（上流への PR は出していない）。このリポジトリを clone してビルドするには、隣に置く:
-`git clone -b sekirei/main https://github.com/Daiius/toasty ../toasty`。
-
-- 置き場所: このリポジトリと並べた `../toasty`（`server-rs/` から `../../toasty/crates/<crate>`）。
-  上流 tokio-rs/toasty の v0.12.0（`ff2650e`）から切った **`sekirei/main` ブランチ**。
+- 上流 tokio-rs/toasty の v0.12.0（`ff2650e`）から切った **`sekirei/main` ブランチ**。
   中身は `sekirei/fixes`（0.11 時代の修正 2 件）の cherry-pick と、FK 生成の `sekirei/fk` のマージ。
   `sekirei/fk` は 0.12.0 起点で FK だけを持つ（上流に単独で出せる形）。
-- コンテナ内では `/toasty` に置く。dev は `compose.rs.yml` が読み取り専用でマウントし、
-  本番は `Dockerfile.prod` が名前付きコンテキストから COPY する
-  （`docker build --build-context toasty=../toasty -f server-rs/Dockerfile.prod .`）。
-- `Cargo.lock` はフォークの置き場所に依存しない（path 依存は source / checksum を持たない）。
-  フォーク側で依存やバージョンを変えたときは `cargo update -p toasty` 等で更新する。
-- ⚠ path 依存になるので、Toasty 自身の警告（deprecated 等）が `cargo check` に出る。
+- 使う commit は **`Cargo.lock` が固定する**（ブランチが進んでも勝手には変わらない）。
+  フォークを更新したら `cargo update -p toasty` で追随して `Cargo.lock` をコミットする
+  （同じ git ソースの toasty 系 crate はまとめて上がる）。`server-rs-topcoat/` も同じ手順で更新する。
+- dev コンテナも `Dockerfile.prod` も、ビルド時に cargo が GitHub から取得する（clone の置き場所は不要）。
+  dev は取得物を `cargo-git` ボリュームに残す。
+
+### 手元のフォークで試す
+
+隣に clone したフォーク（`../toasty`）を使うときは、`--config` で `[patch.crates-io]` を path に差し替える
+（config 側の patch が `Cargo.toml` より優先される）。toasty 系 crate は**全部**差し替える
+（一部だけだと git 版と path 版が混ざる）。`server-rs/` で:
+
+```sh
+cargo check $(for c in toasty toasty-cli toasty-core toasty-macros toasty-sql \
+    toasty-driver-mysql toasty-driver-postgresql toasty-driver-sqlite toasty-driver-turso; do
+  printf -- "--config patch.crates-io.%s.path='../../toasty/crates/%s' " "$c" "$c"; done)
+```
+
+- ⚠ `Cargo.lock` が path 版に書き換わる。**コミットしない**（試し終えたら `git checkout Cargo.lock`）。
+  フォーク側を push したら、上の `cargo update -p toasty` で git 版に戻す。
+- コンテナには `../toasty` が無いので、この方法は手元の cargo でだけ使える。
+- path で使っている間は、Toasty 自身の警告（deprecated 等）が `cargo check` に出る。
 
 ## Toasty で踏んだこと（0.11 / 0.12）
 

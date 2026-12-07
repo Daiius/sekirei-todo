@@ -24,10 +24,9 @@ services:
       - '${TOPCOAT_BIND:-3200}:4000'
     volumes:
       - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
       # 他の実装とは別の target (同時にビルドしてもロックを取り合わない)。
       - cargo-target-topcoat:/cargo-target
-      # Toasty のローカルフォーク。/workspace/server-rs-topcoat から ../../toasty (= /toasty)。
-      - ../toasty:/toasty:ro
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,15 +1,12 @@
 # 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
 # dev-tools feature は付けない = dev 用ログインは入らない。
 #
-# Toasty はローカルフォークを使うので、名前付きコンテキスト `toasty` が要る (リポジトリルートで):
-#   docker build --build-context toasty=../toasty -f server-rs-topcoat/Dockerfile.prod .
+# リポジトリルートで: docker build -f server-rs-topcoat/Dockerfile.prod .
+# Toasty のフォークは Cargo.lock が固定した commit を GitHub から取得する (server-rs/Dockerfile.prod を参照)。
 FROM rust:1-slim-trixie AS build
 # ブラウザ側ランタイム (topcoat.js) を書き出す CLI。topcoat クレートと同じ版に揃える。
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo install topcoat-cli --version 0.12.1 --locked
-# Cargo.toml の [patch.crates-io] は ../../toasty を見る。/src/server-rs-topcoat から辿ると /toasty。
-COPY --from=toasty Cargo.toml /toasty/Cargo.toml
-COPY --from=toasty crates /toasty/crates
 WORKDIR /src
 COPY server-rs ./server-rs
 COPY server-rs-topcoat ./server-rs-topcoat
@@ -19,6 +16,7 @@ WORKDIR /src/server-rs-topcoat
 # 実行ファイルと assets/ は隣に置く (AssetBundle::load は current_exe の隣を見る)。
 # target はキャッシュマウントなので、同じ RUN の中で /out に取り出す。
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/server-rs-topcoat/target \
     cargo build --release --locked \
  && topcoat asset bundle --release --out /out/assets \
