@@ -1,14 +1,17 @@
-//! 画面とルートの配線。
+//! 画面とルートの配線。見た目と操作は Next.js 版 (`nextjs/src/components/*`) にそろえる。
 //!
 //! - セッション・認証の層 (tower-sessions + axum-login) は server-rs のものを `TowerLayer` で差し込む。
 //! - GitHub OAuth (sign-in / callback) と dev-login は server-rs の axum ルータを `TowerRoute` で載せる。
 //! - 画面とフォームの受け口だけをここで Topcoat の `#[page]` / `#[route]` / `#[shard]` /
 //!   `#[procedure]` として書く。
 //!
-//! タスク一覧は 2 段構え:
-//! 1. 土台は素の `<form method="post">` → 303 → GET (JS が無くても動く)。
-//! 2. JS ランタイムが動いていれば、`@submit` で送信を止めて procedure を呼び、shard だけを描き直す。
-//!    shard は 1 つだけで入れ子にしない。
+//! タスク一覧の更新:
+//! - 追加・削除 (一覧の構造が変わる): `@submit` で送信を止めて procedure を呼び、shard を描き直す。
+//!   shard は 1 つだけで入れ子にしない。JS が無ければ素のフォーム POST → 303 → GET。
+//! - その場編集: Next.js 版と同じく入力が止まって 500ms 後に保存する。procedure を呼ぶだけで
+//!   shard は描き直さない (編集中の入力欄のフォーカスや値に触らない)。JS が無ければ Enter で POST。
+
+mod ui;
 
 use serde::Deserialize;
 use server_rs::{
@@ -20,11 +23,11 @@ use server_rs::{
 };
 use topcoat::{
     Error, Result,
-    asset::{AssetConfig, RouterBuilderAssetExt},
+    asset::{Asset, AssetConfig, RouterBuilderAssetExt, asset},
     context::{Cx, context},
     router::{
         Body, Next, Router, Slot, StatusCode,
-        content::{Css, Form},
+        content::Form,
         error::{SeeOther, not_found, see_other, unauthorized},
         layer, layout, page,
         request::extensions,
@@ -33,10 +36,17 @@ use topcoat::{
         tower::{TowerLayer, TowerRoute},
     },
     runtime::{Event, RuntimeLayer, procedure, shard, signal},
-    view::{View, ViewExt, view},
+    view::{View, ViewExt, component, view},
 };
 
-const STYLESHEET: &str = include_str!("style.css");
+use ui::{BUTTON, INPUT, hero_icon, sekirei_icon};
+
+/// scripts/tailwind.sh が生成してコミットしたもの。ビルドに Tailwind は要らない。
+pub(crate) const TAILWIND_CSS: Asset = asset!("assets/tailwind.css");
+/// テーマ (ダークモード) とメニューの開閉。
+pub(crate) const APP_JS: Asset = asset!("assets/app.js");
+/// nextjs/src/app/icon.ico と同じもの。
+pub(crate) const ICON: Asset = asset!("assets/icon.ico");
 
 pub fn router(db: toasty::Db, config: &Config, assets: AssetConfig) -> anyhow::Result<Router> {
     let backend = Backend::new(db.clone(), config)?;
@@ -55,20 +65,19 @@ pub fn router(db: toasty::Db, config: &Config, assets: AssetConfig) -> anyhow::R
         // shard の再描画・ページの再実行を受ける。アプリの層より後に登録する。
         .layer(RuntimeLayer::new())
         .layer(render_errors)
-        // ブラウザ側ランタイム (topcoat.js) の配信。`topcoat asset bundle` の出力を読む。
+        // ランタイム (topcoat.js) と CSS / JS / アイコンの配信。`topcoat asset bundle` の出力を読む。
         .assets(assets)
         .layout(root_layout)
         .page(home)
         .page(tasks_page)
         .page(create_task)
-        .route(toggle_task)
+        .page(edit_task)
         .route(delete_task)
         .route(sign_out)
         .route(task_board)
         .route(add_task)
-        .route(set_done)
+        .route(update_task)
         .route(remove_task)
-        .route(stylesheet)
         .route(health)
         .route(TowerRoute::any("/api/auth/{*rest}", oauth))
         .build())
@@ -126,57 +135,88 @@ fn db(cx: &Cx) -> toasty::Db {
 // レイアウトと画面
 // ---------------------------------------------------------------------------
 
+/// `app/layout.tsx` + `components/Header.tsx`。
 #[layout("/")]
 async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
     let user = current_user(cx).await?;
     Ok(view! {
         <!DOCTYPE html>
-        <html lang="ja">
+        <html lang="en">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <title>"Sekirei Todo"</title>
-                <link rel="stylesheet" href="/style.css">
+                <meta name="description" content="セキレイが尻尾を振るTo-Doアプリ">
+                <link rel="icon" href=(ICON)>
+                <link rel="stylesheet" href=(TAILWIND_CSS)>
+                // 描画前に dark クラスを付ける (ちらつかないよう同期で読む)。
+                <script src=(APP_JS)></script>
                 topcoat::runtime::script()
             </head>
-            <body>
-                <header class="site-header">
-                    <a class="brand" href="/">"Sekirei Todo"</a>
+            <body class="bg-slate-200 dark:bg-slate-800 flex flex-col min-h-dvh antialiased">
+                <div class="flex flex-row h-12 px-2 items-center dark:bg-slate-900">
                     if let Some(user) = &user {
-                        <span class="who">(user.name.as_str())</span>
+                        <div class="ms-auto mr-4">"Welcome: " (user.name.as_str())</div>
                         <form method="post" action="/sign-out">
-                            <button type="submit" class="link">"ログアウト"</button>
+                            <button type="submit" class=(format!("{BUTTON} flex flex-row items-center"))>
+                                "SignOut"
+                                hero_icon(d: ui::ARROW_RIGHT_START_ON_RECTANGLE, class: "size-6")
+                            </button>
                         </form>
                     }
-                </header>
-                <main>(slot)</main>
+                </div>
+                (slot)
             </body>
         </html>
     })
 }
 
+/// `app/page.tsx`。ログイン済みなら `/tasks` へ (Next.js 版の proxy.ts と同じ)。
 #[page("/")]
 async fn home(cx: &Cx) -> Result<impl View> {
-    let signed_in = current_user(cx).await?.is_some();
+    if current_user(cx).await?.is_some() {
+        return Err(see_other("/tasks").into());
+    }
     Ok(view! {
-        <section class="landing">
-            <h1>"Sekirei Todo"</h1>
-            <p>"セキレイの個人用 Todo。"</p>
-            if signed_in {
-                <a class="button" href="/tasks">"タスクを開く"</a>
-            } else {
-                <a class="button" href="/api/auth/sign-in/github">"GitHub でログイン"</a>
-            }
-        </section>
+        <div class="self-center flex flex-col">
+            sekirei_icon(class: "self-center my-2")
+            <div class="self-center items-center text-pretty mx-5">
+                <span>" Sekirei Todoは、シンプルなTodoアプリです "</span>
+                <span>" Githubアカウントで認証を行って使用できます "</span>
+                <div class="my-2"></div>
+                <div>"Sekirei Todo is a simple to-do list with a cute tail-swagger."</div>
+                <div>"You can login to manage tasks by your Github account!"</div>
+            </div>
+            // SignInButton: Next.js 版はボタンの onClick で遷移する。ここでは同じ見た目のリンク。
+            <a
+                href="/api/auth/sign-in/github"
+                class=(format!("{BUTTON} mt-2 p-2 flex flex-row self-center"))
+            >
+                "Sign-in by Github"
+                hero_icon(d: ui::ARROW_LEFT_END_ON_RECTANGLE, class: "size-6 ml-2")
+            </a>
+        </div>
     })
 }
 
+/// `app/tasks/page.tsx`。
 #[page("/tasks")]
 async fn tasks_page(cx: &Cx) -> Result<impl View> {
     require_user(cx).await?;
     Ok(view! {
-        <h1>"タスク"</h1>
-        task_board(initial_draft: String::new(), initial_error: String::new())
+        tasks_main(initial_draft: String::new(), initial_message: String::new())
+    })
+}
+
+#[component]
+async fn tasks_main(cx: &Cx, initial_draft: String, initial_message: String) -> Result<impl View> {
+    Ok(view! {
+        <main class="w-full flex-1 flex flex-col items-center p-6 gap-6 md:p-24 overflow-y-auto">
+            sekirei_icon()
+            <div class="flex flex-col gap-6 w-full md:w-[60%]">
+                task_board(initial_draft: initial_draft, initial_message: initial_message)
+            </div>
+        </main>
     })
 }
 
@@ -193,8 +233,26 @@ async fn create_task(cx: &Cx, Form(input): Form<NewTaskForm>) -> Result<impl Vie
     if let Err(message) = insert_task(cx, &user, input.description.clone()).await? {
         return Ok(view! {
             (StatusCode::UNPROCESSABLE_ENTITY)
-            <h1>"タスク"</h1>
-            task_board(initial_draft: input.description, initial_error: message)
+            tasks_main(initial_draft: input.description, initial_message: message)
+        });
+    }
+    Err(see_other("/tasks").into())
+}
+
+#[derive(Debug, Deserialize)]
+struct EditForm {
+    id: i64,
+    description: String,
+}
+
+/// その場編集の受け口 (JS 無し。入力欄で Enter)。文字数違反は 422 で一覧ごと描き直す。
+#[page(POST "/tasks/update")]
+async fn edit_task(cx: &Cx, Form(input): Form<EditForm>) -> Result<impl View> {
+    let user = require_user(cx).await?;
+    if let Err(message) = save_description(cx, &user, input.id, input.description).await? {
+        return Ok(view! {
+            (StatusCode::UNPROCESSABLE_ENTITY)
+            tasks_main(initial_draft: String::new(), initial_message: message)
         });
     }
     Err(see_other("/tasks").into())
@@ -219,93 +277,90 @@ async fn insert_task(
     Ok(Ok(()))
 }
 
+/// 検証して本文を書き換える。戻り値の意味は [`insert_task`] と同じ。
+async fn save_description(
+    cx: &Cx,
+    user: &AuthedUser,
+    id: i64,
+    description: String,
+) -> Result<std::result::Result<(), String>> {
+    if let Err(e) = tasks::validate_description(&description) {
+        return Ok(Err(e.to_string()));
+    }
+    let mut db = db(cx);
+    let mut task = owned(&mut db, user.id, id).await?;
+    if task.description != description {
+        toasty::update!(task { description }).exec(&mut db).await?;
+    }
+    Ok(Ok(()))
+}
+
 // ---------------------------------------------------------------------------
 // 一覧の shard と、それを動かす procedure
 // ---------------------------------------------------------------------------
 
-/// タスク一覧と追加フォーム。ブラウザでは `rev` / `error` が変わるたびに
-/// この shard だけがサーバで描き直される (ページの他の部分は触らない)。
+/// `components/TaskList.tsx` + `<hr>` + `components/TaskInput.tsx`。
+/// ブラウザでは `rev` / `message` が変わるたびにこの shard だけがサーバで描き直される。
 ///
 /// shard の endpoint にはページの guard が効かないので、ここでもログインを確かめる。
 #[shard("/_shard/tasks")]
-async fn task_board(cx: &Cx, initial_draft: String, initial_error: String) -> Result<impl View> {
+async fn task_board(cx: &Cx, initial_draft: String, initial_message: String) -> Result<impl View> {
     let Some(user) = current_user(cx).await? else {
         return Ok(view! {
-            <p class="error">"ログインが切れました。" <a href="/">"トップへ"</a></p>
+            <div class="ms-auto">"ログインが切れました。" <a href="/">"トップへ"</a></div>
         }
         .boxed());
     };
 
-    // 変更のたびに 1 増やす。サーバで読む (= 依存にする) ので、増えると shard が再描画される。
+    // 追加・削除のたびに 1 増やす。サーバで読む (= 依存にする) ので、増えると shard が再描画される。
     let rev = signal(cx, || 0usize);
     let _ = rev.get();
-    // 検証エラーの文言。サーバで読むので、procedure の結果を入れると再描画で表示される。
-    let error = signal(cx, || initial_error.clone());
-    let message = error.get();
+    // 入力欄の下に出す文言 ("task added!" か検証エラー)。サーバで読むので、変わると再描画される。
+    let message = signal(cx, || initial_message.clone());
+    let shown = message.get();
     // 入力中の文字列。ブラウザ側だけで同期し、サーバでは追跡しない (打鍵ごとに再描画しない)。
     let draft = signal(cx, || initial_draft.clone());
 
     let mut db = db(cx);
     let items = tasks::list_for_user(&mut db, user.id).await?;
-    let max = tasks::DESCRIPTION_MAX;
 
     Ok(view! {
-        <section class="tasks" id="board">
-            <form
-                method="post"
-                action="/tasks"
-                class="new-task"
-                @submit=$(async |e: Event| {
-                    e.prevent_default();
-                    let message = add_task(draft.get()).await;
-                    draft.set(if message.is_empty() { "".to_owned() } else { draft.get() });
-                    error.set(message);
-                    rev.increment();
-                })
-            >
-                <input
-                    type="text"
-                    name="description"
-                    placeholder="やること (1〜512 文字)"
-                    aria-label="新しいタスク"
-                    aria-invalid=(if message.is_empty() { "false" } else { "true" })
-                    :value=$(draft.get())
-                    @input=$(|e: Event| draft.set(e.target.value))
+        <div class="text-lg flex flex-col gap-3">
+            for task in &items {
+                let id = task.id;
+                // TaskItem
+                <div
+                    id=(format!("task-{id}"))
+                    class="flex flex-row items-center gap-3 p-2 border border-slate-300 rounded-md"
                 >
-                <button type="submit">"追加"</button>
-            </form>
-            if !message.is_empty() {
-                <p class="error" role="alert">(message.as_str()) " (上限 " (max) " 文字)"</p>
-            }
-            if items.is_empty() {
-                <p class="empty">"タスクはまだありません。"</p>
-            } else {
-                <ul class="task-list">
-                    for task in &items {
-                        let id = task.id;
-                        let next = !task.done;
-                        <li id=(format!("task-{id}")) class=(if task.done { "task done" } else { "task" })>
-                            <form
-                                method="post"
-                                action="/tasks/toggle"
-                                @submit=$(async |e: Event| {
-                                    e.prevent_default();
-                                    set_done(id, next).await;
-                                    rev.increment();
-                                })
-                            >
-                                <input type="hidden" name="id" value=(id)>
-                                // bool をそのまま渡すと HTML の真偽属性として描かれる (true は値なし) ので文字列にする。
-                                <input type="hidden" name="done" value=(if next { "true" } else { "false" })>
-                                <button
-                                    type="submit"
-                                    class="check"
-                                    aria-label=(if task.done { "未完了に戻す" } else { "完了にする" })
-                                >
-                                    (if task.done { "☑" } else { "☐" })
-                                </button>
-                            </form>
-                            <span class="description">(task.description.as_str())</span>
+                    <form
+                        method="post"
+                        action="/tasks/update"
+                        class="w-full"
+                        // JS があれば Enter で再読み込みしない (保存は下の task-save が受け持つ)。
+                        @submit=$(|e: Event| e.prevent_default())
+                    >
+                        <input type="hidden" name="id" value=(id)>
+                        <input
+                            type="text"
+                            name="description"
+                            value=(task.description.as_str())
+                            class=(INPUT)
+                            // Next.js 版の useDebouncedCallback(500ms) と同じ。入力が止まったら
+                            // task-save を投げ、それを受けて procedure で保存する (shard は描き直さない)。
+                            oninput="clearTimeout(this.sekireiSave); this.sekireiSave = setTimeout(() => this.dispatchEvent(new Event('task-save')), 500)"
+                            @task-save=$(async |e: Event| {
+                                update_task(id, e.target.value).await;
+                            })
+                        >
+                    </form>
+                    // TaskItemMenu: Headless UI の Menu の代わりに <details>。閉じ方は assets/app.js。
+                    <details data-menu="" class="relative ms-auto">
+                        <summary class="ms-auto outline-none border-none list-none cursor-pointer [&::-webkit-details-marker]:hidden">
+                            hero_icon(d: ui::ELLIPSIS_VERTICAL, class: "size-4")
+                        </summary>
+                        <div class="absolute right-0 top-full z-10 w-fit whitespace-nowrap origin-top-left rounded-xl border border-white/5 bg-white/5 transition duration-100 ease-out p-2">
+                            // DeleteTaskButton
                             <form
                                 method="post"
                                 action="/tasks/delete"
@@ -316,13 +371,48 @@ async fn task_board(cx: &Cx, initial_draft: String, initial_error: String) -> Re
                                 })
                             >
                                 <input type="hidden" name="id" value=(id)>
-                                <button type="submit" class="link danger">"削除"</button>
+                                <button
+                                    type="submit"
+                                    class=(format!("{BUTTON} border-none flex flex-row gap-3 items-center p-1"))
+                                >
+                                    hero_icon(d: ui::TRASH, class: "size-4 stroke-red-500")
+                                    "Delete task"
+                                </button>
                             </form>
-                        </li>
-                    }
-                </ul>
+                        </div>
+                    </details>
+                </div>
             }
-        </section>
+        </div>
+        <hr class="border-slate-200 dark:border-slate-500">
+        // TaskInput
+        <form
+            method="post"
+            action="/tasks"
+            class="flex flex-row items-center gap-3 p-2 border border-slate-300 rounded-md"
+            @submit=$(async |e: Event| {
+                e.prevent_default();
+                let error = add_task(draft.get()).await;
+                draft.set(if error.is_empty() { "".to_owned() } else { draft.get() });
+                message.set(if error.is_empty() { "task added!".to_owned() } else { error });
+                rev.increment();
+            })
+        >
+            <input
+                type="text"
+                name="description"
+                placeholder="New task..."
+                required=(true)
+                autofocus=(true)
+                autocomplete="off"
+                class=(INPUT)
+                :value=$(draft.get())
+                @input=$(|e: Event| draft.set(e.target.value))
+            >
+        </form>
+        if !shown.is_empty() {
+            <div class="ms-auto">(shown.as_str())</div>
+        }
     }
     .boxed())
 }
@@ -338,10 +428,14 @@ async fn add_task(cx: &Cx, description: String) -> Result<String> {
         .unwrap_or_default())
 }
 
-#[procedure("/_rpc/tasks/set-done")]
-async fn set_done(cx: &Cx, id: i64, done: bool) -> Result<()> {
+/// その場編集の保存。戻り値は [`add_task`] と同じ (画面には出さない。Next.js 版も出さない)。
+#[procedure("/_rpc/tasks/update")]
+async fn update_task(cx: &Cx, id: i64, description: String) -> Result<String> {
     let user = require_user_api(cx).await?;
-    update_done(cx, &user, id, done).await
+    Ok(save_description(cx, &user, id, description)
+        .await?
+        .err()
+        .unwrap_or_default())
 }
 
 #[procedure("/_rpc/tasks/delete")]
@@ -355,20 +449,6 @@ async fn remove_task(cx: &Cx, id: i64) -> Result<()> {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
-struct ToggleForm {
-    id: i64,
-    /// 反転ではなく「こうしたい」値を送る (二重送信しても結果が変わらない)。
-    done: bool,
-}
-
-#[route(POST "/tasks/toggle")]
-async fn toggle_task(cx: &Cx, Form(input): Form<ToggleForm>) -> Result<SeeOther> {
-    let user = require_user(cx).await?;
-    update_done(cx, &user, input.id, input.done).await?;
-    Ok(see_other("/tasks"))
-}
-
-#[derive(Debug, Deserialize)]
 struct DeleteForm {
     id: i64,
 }
@@ -378,13 +458,6 @@ async fn delete_task(cx: &Cx, Form(input): Form<DeleteForm>) -> Result<SeeOther>
     let user = require_user(cx).await?;
     delete_owned(cx, &user, input.id).await?;
     Ok(see_other("/tasks"))
-}
-
-async fn update_done(cx: &Cx, user: &AuthedUser, id: i64, done: bool) -> Result<()> {
-    let mut db = db(cx);
-    let mut task = owned(&mut db, user.id, id).await?;
-    toasty::update!(task { done }).exec(&mut db).await?;
-    Ok(())
 }
 
 async fn delete_owned(cx: &Cx, user: &AuthedUser, id: i64) -> Result<()> {
@@ -415,11 +488,6 @@ async fn sign_out(cx: &Cx) -> Result<SeeOther> {
         .await
         .map_err(|e| Error::msg(e.to_string()))?;
     Ok(see_other("/"))
-}
-
-#[route(GET "/style.css")]
-async fn stylesheet(cx: &Cx) -> Result<Css<&'static str>> {
-    Ok(Css(STYLESHEET))
 }
 
 #[route(GET "/health")]

@@ -15,3 +15,5 @@ server-ts/scripts
 server-rs/target
 server-rs-seaorm/target
 server-rs-topcoat/target
+# Tailwind の standalone CLI (scripts/tailwind.sh が置く。ビルドには要らない)
+server-rs-topcoat/.tools

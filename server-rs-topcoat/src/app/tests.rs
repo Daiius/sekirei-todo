@@ -32,18 +32,24 @@ async fn test_db() -> toasty::Db {
     db
 }
 
-/// 実バンドルの代わりに、ランタイムのスクリプトだけを外部 URL に向けた設定。
+/// 実バンドルの代わりに、宣言したアセットを外部 URL に向けた設定。
 fn test_assets() -> AssetConfig {
+    let entry = |asset: topcoat::asset::Asset, file: &str| ManifestEntry {
+        id: asset.id(),
+        file: file.into(),
+        hash: String::new(),
+        content_type: String::new(),
+    };
     AssetConfig::hosted_at(
         "https://assets.test",
         Manifest {
             version: MANIFEST_VERSION,
-            assets: vec![ManifestEntry {
-                id: topcoat::runtime::SCRIPT.id(),
-                file: "topcoat.js".into(),
-                hash: String::new(),
-                content_type: String::new(),
-            }],
+            assets: vec![
+                entry(topcoat::runtime::SCRIPT, "topcoat.js"),
+                entry(TAILWIND_CSS, "tailwind.css"),
+                entry(APP_JS, "app.js"),
+                entry(ICON, "icon.ico"),
+            ],
         },
     )
 }
@@ -148,9 +154,16 @@ async fn signed_out_home_links_to_github_and_loads_the_runtime() {
     let router = test_router().await;
     let (response, html) = send(&router, get("/", None)).await;
     assert_eq!(response.status(), StatusCode::OK, "{html}");
-    assert!(html.contains("GitHub でログイン"), "{html}");
+    assert!(html.contains("Sign-in by Github"), "{html}");
     assert!(html.contains("href=\"/api/auth/sign-in/github\""), "{html}");
-    assert!(html.contains("https://assets.test/topcoat.js"), "{html}");
+    for file in ["topcoat.js", "tailwind.css", "app.js", "icon.ico"] {
+        assert!(
+            html.contains(&format!("https://assets.test/{file}")),
+            "{file}: {html}"
+        );
+    }
+    assert!(html.contains("animate-tail-wag"), "{html}");
+    assert!(!html.contains("Welcome:"), "{html}");
     // 未ログインではセッションを作らない (DB にも cookie にも書かない)。
     assert!(response.headers().get(SET_COOKIE).is_none());
 }
@@ -177,22 +190,28 @@ async fn tasks_redirects_to_home_when_signed_out() {
 }
 
 #[tokio::test]
-async fn signed_in_home_links_to_tasks() {
+async fn signed_in_home_redirects_to_tasks() {
     let router = test_router().await;
     let cookie = login(&router).await;
-    let (_, html) = send(&router, get("/", Some(&cookie))).await;
-    assert!(html.contains("href=\"/tasks\""), "{html}");
-    assert!(html.contains("Dev User"), "{html}");
+    // Next.js 版の proxy.ts と同じく、ログイン済みで `/` を開くと `/tasks` へ。
+    let (response, _) = send(&router, get("/", Some(&cookie))).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(location(&response), "/tasks");
+
+    let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
+    assert!(html.contains("Welcome: Dev User"), "{html}");
+    assert!(html.contains("SignOut"), "{html}");
+    assert!(html.contains("placeholder=\"New task...\""), "{html}");
 }
 
-/// JS 無しの経路: フォーム POST → 303 → GET で追加・完了・削除が一巡する。
+/// JS 無しの経路: フォーム POST → 303 → GET で追加・編集・削除が一巡する。
 #[tokio::test]
-async fn form_posts_add_toggle_and_delete() {
+async fn form_posts_add_edit_and_delete() {
     let router = test_router().await;
     let cookie = login(&router).await;
 
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
-    assert!(html.contains("タスクはまだありません。"), "{html}");
+    assert!(task_ids(&html).is_empty(), "{html}");
 
     for d in ["一つ目", "二つ目"] {
         let (response, _) = send(
@@ -208,20 +227,21 @@ async fn form_posts_add_toggle_and_delete() {
     assert_eq!(ids.len(), 2, "{html}");
     // 作成順。
     assert!(html.find("一つ目").unwrap() < html.find("二つ目").unwrap());
-    assert!(!html.contains("task done"), "{html}");
 
     let (response, _) = send(
         &router,
         form(
-            "/tasks/toggle",
-            &format!("id={}&done=true", ids[0]),
+            "/tasks/update",
+            &format!("id={}&description={}", ids[0], encode("書き換え")),
             &cookie,
         ),
     )
     .await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
-    assert_eq!(html.matches("class=\"task done\"").count(), 1, "{html}");
+    assert!(html.contains("value=\"書き換え\""), "{html}");
+    assert!(!html.contains("一つ目"), "{html}");
+    assert_eq!(task_ids(&html), ids, "並びは変わらない: {html}");
 
     let (response, _) = send(
         &router,
@@ -264,7 +284,6 @@ async fn description_length_is_counted_in_chars() {
     );
     assert!(html.contains("description は 1〜512 文字"), "{html}");
     assert!(html.contains(&too_long), "入力が残る: {html}");
-    assert!(html.contains("aria-invalid=\"true\""), "{html}");
 
     let (response, html) = send(&router, form("/tasks", "description=", &cookie)).await;
     assert_eq!(
@@ -291,8 +310,30 @@ async fn add_procedure_returns_the_validation_message() {
     assert!(body.contains("description は 1〜512 文字"), "{body}");
 
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
-    assert_eq!(task_ids(&html).len(), 1, "{html}");
+    let ids = task_ids(&html);
+    assert_eq!(ids.len(), 1, "{html}");
     assert!(html.contains("手続きから"), "{html}");
+
+    // その場編集の procedure。i64 はランタイムの直列化形式で送る。
+    let id = ids[0];
+    let update = |text: &str| {
+        post(
+            "/_rpc/tasks/update",
+            "application/json",
+            format!(r#"[{{"t":"i64","bits":64,"v":"{id}"}},"{text}"]"#),
+            Some(&cookie),
+        )
+    };
+    let (response, body) = send(&router, update("編集後")).await;
+    assert_eq!(response.status(), StatusCode::OK, "{body}");
+    assert_eq!(body, r#""""#);
+    let (_, body) = send(&router, update(&too_long)).await;
+    assert!(body.contains("description は 1〜512 文字"), "{body}");
+    let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
+    assert!(
+        html.contains("value=\"編集後\""),
+        "長すぎる編集は保存しない: {html}"
+    );
 }
 
 #[tokio::test]
@@ -332,8 +373,8 @@ async fn other_users_tasks_are_not_found() {
     let (response, _) = send(
         &router,
         form(
-            "/tasks/toggle",
-            &format!("id={}&done=true", task.id),
+            "/tasks/update",
+            &format!("id={}&description=mine", task.id),
             &cookie,
         ),
     )
@@ -349,7 +390,7 @@ async fn other_users_tasks_are_not_found() {
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
     assert!(!html.contains("theirs"), "{html}");
     let still = models::Task::get_by_id(&mut conn, &task.id).await.unwrap();
-    assert!(!still.done);
+    assert_eq!(still.description, "theirs");
 }
 
 /// 別オリジンからの状態変更は Topcoat の OriginPolicy が 403 で弾く (CSRF 対策)。
@@ -382,13 +423,6 @@ async fn sign_out_clears_the_session() {
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
 }
 
-#[test]
-fn toggle_form_parses_bools() {
-    let Form(input) = Form::<ToggleForm>::from_bytes(b"id=3&done=false").unwrap();
-    assert_eq!(input.id, 3);
-    assert!(!input.done);
-}
-
 /// shard の再描画 (ブラウザが signal の変化で送る POST) は一覧の HTML 片だけを返す。
 #[tokio::test]
 async fn shard_rerender_returns_only_the_board() {
@@ -406,13 +440,13 @@ async fn shard_rerender_returns_only_the_board() {
     };
     let (response, html) = send(&router, rerender(Some(&cookie))).await;
     assert_eq!(response.status(), StatusCode::OK, "{html}");
-    assert!(html.contains(">shard</span>"), "{html}");
-    assert!(html.contains("id=\"board\""), "{html}");
+    assert!(html.contains("value=\"shard\""), "{html}");
+    assert!(html.contains("New task..."), "{html}");
     assert!(!html.contains("<html"), "ページ全体ではない: {html}");
 
     // shard の endpoint にはページの guard が効かない。shard 自身が未ログインを扱う。
     let (response, html) = send(&router, rerender(None)).await;
     assert_eq!(response.status(), StatusCode::OK, "{html}");
     assert!(html.contains("ログインが切れました"), "{html}");
-    assert!(!html.contains(">shard</span>"), "{html}");
+    assert!(!html.contains("value=\"shard\""), "{html}");
 }

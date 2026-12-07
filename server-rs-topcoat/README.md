@@ -2,7 +2,8 @@
 
 sekirei-todo を **Topcoat（Rust の SSR フレームワーク）だけで描く**実験。Next.js（Vercel）と
 API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返す。縦切りの試作で、画面は
-`/`（ログイン導線）と `/tasks`（一覧・追加・完了切り替え・削除）だけ。
+`/`（ログイン導線）と `/tasks`（一覧・追加・その場編集・削除）だけ。
+見た目と操作は Next.js 版（`nextjs/src/components/*`）にそろえている（クラスもそのまま写した）。
 
 ## 構成
 
@@ -11,6 +12,7 @@ API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返
 | HTML / ルーティング | topcoat `=0.12.1`（`router` `view` `serve` `tower` `runtime` `asset`） | 既定 feature は切って必要分だけ選ぶ |
 | モデル・認証・セッション | **server-rs を path 依存で再利用** | `models` / `auth::Backend` / `ToastySessionStore` / `Config` をそのまま使う |
 | DB | server-rs と同じ Postgres・同じスキーマ | マイグレーションは持たない（server-rs の `migrate` で適用済みの DB に繋ぐ） |
+| CSS | Tailwind v4（Next.js 版と同じ 4.3.3・同じクラス） | 生成物 `assets/tailwind.css` をコミットする。ビルドに Tailwind は要らない |
 
 server-rs 側には挙動を変えない公開だけを足した（`app::auth_layer` の切り出し、
 `tasks::{DESCRIPTION_MAX, validate_description, list_for_user, owned_task}` の公開）。
@@ -29,18 +31,39 @@ server-rs 側には挙動を変えない公開だけを足した（`app::auth_la
   Topcoat はリダイレクトも `Err` で返すことがあるので、`#[layer("/")]` で `Err` を応答に
   変換してから tower 層に返している（`render_errors`）。
 
-### 一覧の更新（shard）
+### 一覧の更新
 
-2 段構え。shard は 1 つだけで入れ子にしない。
+| 操作 | JS あり | JS 無し（退路） |
+|---|---|---|
+| 追加（一番下の「New task...」で Enter） | `@submit` で送信を止めて procedure → shard（`/_shard/tasks`）だけ再描画 | フォーム POST → 303 → GET |
+| 削除（⋮ メニューの「Delete task」） | 同上 | フォーム POST → 303 → GET（メニューは `<details>` なので JS 無しでも開く） |
+| その場編集（各行の入力欄） | 入力が 500ms 止まったら procedure で保存。**shard は描き直さない** | 入力欄で Enter → フォーム POST → 303 → GET |
 
-1. **土台（JS 無し）**: 素の `<form method="post">` → 303 → `GET /tasks`。
-   追加の文字数違反（1〜512 文字）は同じ画面を 422 で描き直し、入力を残してエラーを出す。
-2. **上乗せ（JS あり）**: 各フォームの `@submit` で送信を止めて `#[procedure]` を呼び、
-   shard（`/_shard/tasks`）の `rev` signal を 1 増やす。サーバがその shard だけを描き直す。
-   検証エラーは procedure が文言で返し、`error` signal 経由で shard の中に出る。
+- shard は 1 つだけで入れ子にしない。
+- その場編集は Next.js 版の `useDebouncedCallback(..., 500)` と同じ時機で保存する。
+  - 遅延は素の `oninput` 属性（`setTimeout`）で作り、`task-save` イベントを投げる。それを
+    `@task-save=$(..)` が受けて procedure を呼ぶ（`$()` の語彙にタイマーが無いため）。
+  - shard を描き直さないのは、編集中の入力欄（フォーカス・入力途中の値）に触らないため。
+    行の構造は変わらないので、表示は入力欄の値のままでよい。
+  - 513 文字以上は保存しない。Next.js 版と同じく画面には何も出さない（procedure は文言を返すが使わない）。
+- 追加後は Next.js 版と同じく「task added!」を出す。検証エラー（1〜512 文字）は同じ場所に文言を出す。
+- 完了（`done`）を切り替える UI は Next.js 版に無いので置かない（列はスキーマに残る）。
+- ダークモード: next-themes（`attribute="class"`, `enableSystem`）と同じ判定を `assets/app.js` で行う
+  （`localStorage.theme` が無ければ OS の設定。`<html>` に `dark` / `light` と `color-scheme`）。
+  ⋮ メニューを外側のクリックと Escape で閉じる処理も同じファイルにある。
 
-ブラウザ側ランタイム（`topcoat.js`）は `topcoat asset bundle`（topcoat-cli）で実行ファイルの
-隣の `assets/` に書き出す。無いと起動しない。
+ブラウザ側ランタイム（`topcoat.js`）と CSS / JS / アイコンは `asset!` で宣言し、`topcoat asset bundle`
+（topcoat-cli）で実行ファイルの隣の `assets/` に書き出す。無いと起動しない。
+
+### CSS の生成
+
+```sh
+cd server-rs-topcoat
+scripts/tailwind.sh        # assets/tailwind.input.css → assets/tailwind.css（src/ の Rust を走査）
+```
+
+Tailwind の standalone CLI を版を固定してダウンロードし、sha256 を検証して `.tools/`（gitignore 済み）に置く。
+Node / npm は使わない。`src/` のクラスを変えたら実行し、生成物も一緒にコミットする。
 
 ## コマンド（リポジトリルートで）
 
@@ -70,6 +93,7 @@ cargo clippy --all-targets
   `cargo run --features dev-tools` で作り直す（アセット ID は topcoat-runtime 側の宣言で決まる）。
 - `view!` に `bool` を属性値として渡すと HTML の真偽属性になる（`true` は値なし、`false` は省略）。
   `value=` や `aria-invalid=` には文字列を渡す。
+- `view!` の値なし属性（`required` など）は書けない。`required=(true)` と書く。
 - フォーム送信はランタイムが横取りしない（文書全体の再読み込みになる）。部分更新には
   `@submit` で `prevent_default()` して procedure を呼ぶ必要がある。
 - shard の endpoint にはページの guard が効かない。shard と procedure の中でログインを確かめる。
