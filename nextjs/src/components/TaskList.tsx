@@ -18,7 +18,6 @@ type TaskListProps = {
 export const TaskList = async ({
   className,
 }: TaskListProps) => {
-  'use cache: private'
   const tasks = await getTasks();
   return (
     <div
