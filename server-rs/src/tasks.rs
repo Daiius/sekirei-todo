@@ -15,7 +15,7 @@ use crate::{
     models,
 };
 
-const DESCRIPTION_MAX: usize = 512;
+pub const DESCRIPTION_MAX: usize = 512;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -47,7 +47,8 @@ pub struct TaskPatch {
     pub done: Option<bool>,
 }
 
-fn validate_description(d: &str) -> AppResult<()> {
+/// 1〜512 文字 (文字数で数える)。DB の CHECK 制約と同じ規則。
+pub fn validate_description(d: &str) -> AppResult<()> {
     let len = d.chars().count();
     if len == 0 || len > DESCRIPTION_MAX {
         return Err(AppError::BadRequest(format!("description は 1〜{DESCRIPTION_MAX} 文字")));
@@ -76,9 +77,15 @@ async fn list_tasks(
     CurrentUser(user): CurrentUser,
 ) -> AppResult<Json<Vec<Task>>> {
     let mut db = state.db.clone();
-    let mut tasks = models::Task::filter_by_user_id(user.id).exec(&mut db).await?;
-    tasks.sort_by_key(|t| (t.created_at, t.id));
+    let tasks = list_for_user(&mut db, user.id).await?;
     Ok(Json(tasks.into_iter().map(Into::into).collect()))
+}
+
+/// user のタスクを作成順 (created_at, id) で返す。
+pub async fn list_for_user(db: &mut toasty::Db, user_id: i64) -> Result<Vec<models::Task>, toasty::Error> {
+    let mut tasks = models::Task::filter_by_user_id(user_id).exec(db).await?;
+    tasks.sort_by_key(|t| (t.created_at, t.id));
+    Ok(tasks)
 }
 
 /// タスクを追加する。
@@ -164,7 +171,7 @@ async fn delete_task(
 }
 
 /// 自分のタスクだけを引く。他人のタスクは「存在しない」と同じ扱い (404) にする。
-async fn owned_task(db: &mut toasty::Db, user_id: i64, id: i64) -> AppResult<models::Task> {
+pub async fn owned_task(db: &mut toasty::Db, user_id: i64, id: i64) -> AppResult<models::Task> {
     models::Task::filter_by_id(id)
         .filter(models::Task::fields().user_id().eq(user_id))
         .first()

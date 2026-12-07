@@ -1,5 +1,5 @@
 use axum::{Router, routing::get};
-use axum_login::AuthManagerLayerBuilder;
+use axum_login::{AuthManagerLayer, AuthManagerLayerBuilder};
 use time::Duration;
 use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 use utoipa::OpenApi;
@@ -41,10 +41,13 @@ pub fn session_cookie_name(config: &Config) -> &'static str {
     if config.is_https() { "__Host-sekirei.sid" } else { "sekirei.sid" }
 }
 
-pub fn build(db: toasty::Db, config: &Config) -> anyhow::Result<Router> {
-    let backend = Backend::new(db.clone(), config)?;
-    let state = AppState { db: db.clone(), backend: backend.clone() };
-
+/// セッション (tower-sessions) と認証 (axum-login) の層。cookie の属性はここで決まる。
+/// server-rs-topcoat も同じ層を tower 経由で使う (cookie の振る舞いを 1 箇所に保つ)。
+pub fn auth_layer(
+    db: toasty::Db,
+    config: &Config,
+    backend: Backend,
+) -> AuthManagerLayer<Backend, ToastySessionStore> {
     let session_layer = SessionManagerLayer::new(ToastySessionStore::new(db))
         .with_name(session_cookie_name(config))
         .with_secure(config.is_https())
@@ -52,7 +55,13 @@ pub fn build(db: toasty::Db, config: &Config) -> anyhow::Result<Router> {
         // OAuth の callback (GitHub からのトップレベル GET) で cookie が送られる必要がある。
         .with_same_site(SameSite::Lax)
         .with_expiry(Expiry::OnInactivity(Duration::days(30)));
-    let auth_layer = AuthManagerLayerBuilder::new(backend, session_layer).build();
+    AuthManagerLayerBuilder::new(backend, session_layer).build()
+}
+
+pub fn build(db: toasty::Db, config: &Config) -> anyhow::Result<Router> {
+    let backend = Backend::new(db.clone(), config)?;
+    let state = AppState { db: db.clone(), backend: backend.clone() };
+    let auth_layer = auth_layer(db, config, backend);
 
     let (api, _spec) = api_routes().split_for_parts();
     Ok(Router::new()
