@@ -11,3 +11,8 @@ nextjs/node_modules
 nextjs/.env.local
 # dev 専用スクリプト。本番イメージのビルドコンテキストには入れない。
 server-ts/scripts
+# Rust のビルド成果物 (巨大)
+server-rs/target
+server-rs-topcoat/target
+# Tailwind の standalone CLI (scripts/tailwind.sh が置く。ビルドには要らない)
+server-rs-topcoat/.tools

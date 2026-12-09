@@ -1,0 +1,26 @@
+version = 1
+
+[[migrations]]
+id = 1796578837780593491
+name = "0000_init.sql"
+snapshot_name = "0000_snapshot.toml"
+
+[[migrations]]
+id = 1922589520549920260
+name = "0001_foreign_keys.sql"
+snapshot_name = "0000_snapshot.toml"
+
+[[migrations]]
+id = 1296543500892825325
+name = "0002_text_columns.sql"
+snapshot_name = "0002_snapshot.toml"
+
+[[migrations]]
+id = 1851818443269243894
+name = "0003_task_description_check.sql"
+snapshot_name = "0002_snapshot.toml"
+
+[[migrations]]
+id = 7849604171903273095
+name = "0004_foreign_keys_from_models.sql"
+snapshot_name = "0004_snapshot.toml"

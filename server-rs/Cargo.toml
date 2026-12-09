@@ -1,0 +1,65 @@
+[package]
+name = "server-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+default-run = "server-rs"
+
+[features]
+# dev 専用: OAuth を通さずにログイン済みにするエンドポイント (/api/auth/dev-login)。
+# 本番イメージはこの feature 無しでビルドするので、コードそのものが入らない。
+dev-tools = []
+# toasty のマイグレーション CLI (generate / snapshot 等)。dev 専用。
+cli = ["dep:toasty-cli"]
+
+[[bin]]
+name = "toasty"
+path = "src/bin/toasty.rs"
+required-features = ["cli"]
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["macros"] }
+axum-login = "0.19"
+jiff = { version = "1", features = ["serde"] }
+oauth2 = { version = "5", default-features = false, features = ["reqwest", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.9"
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+toasty = { version = "0.12", default-features = false, features = ["postgresql", "jiff", "migration"] }
+toasty-cli = { version = "0.12", optional = true, default-features = false, features = ["postgresql"] }
+tower-sessions = { version = "0.15", default-features = false, features = ["axum-core"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# jiff 1 には utoipa の feature が無い (jiff_0_2 のみ)。Timestamp は value_type で文字列として出す。
+utoipa = { version = "6", features = ["axum_extras"] }
+utoipa-axum = "0.3"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true
+
+# Toasty は GitHub に置いたフォークを使う (tokio-rs/toasty の v0.12.0 から切った `sekirei/main`
+# ブランチ)。上流に未提出の修正 (varchar の文字数検査 / Builder::connect_lazy /
+# #[belongs_to] からの FOREIGN KEY 生成) を含む。
+# 使う commit は Cargo.lock が固定する。フォークを更新したら `cargo update -p toasty` で追随する
+# (同じ git ソースの crate はまとめて上がる)。手元のフォークで試す方法は README を参照。
+# Cargo.lock に載る toasty 系 crate はすべて差し替える (片方だけ registry 版が残らないように)。
+[patch.crates-io]
+toasty = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-cli = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-core = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-macros = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-sql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-mysql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-postgresql = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-sqlite = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
+toasty-driver-turso = { git = "https://github.com/Daiius/toasty", branch = "sekirei/main" }
