@@ -27,3 +27,12 @@ fn db_builder() -> toasty::db::Builder {
 pub async fn build_db(database_url: &str) -> anyhow::Result<toasty::Db> {
     db_builder().connect(database_url).await.context("connect to postgres")
 }
+
+/// 同梱マイグレーションを適用する (`server-rs migrate` / `server-rs-topcoat migrate` が共有)。
+/// 接続先は `Config::database_url()` (DATABASE_URL または POSTGRES_*) で、OAuth 等の設定は要らない。
+pub async fn migrate() -> anyhow::Result<()> {
+    let db = build_db(&Config::database_url()?).await?;
+    let report = MIGRATIONS.apply(&db).await.context("apply migrations")?;
+    tracing::info!(applied = report.applied(), skipped = report.skipped(), "migrations done");
+    Ok(())
+}

@@ -1,7 +1,10 @@
-//! server-rs-topcoat: sekirei-todo を Topcoat だけで描く実験 (HTML + 認証 + DB を 1 バイナリで返す)。
+//! server-rs-topcoat: sekirei-todo を Topcoat だけで描く版 (HTML + 認証 + DB を 1 バイナリで返す)。
 //!
-//! DB スキーマとマイグレーションは server-rs のものを使う。このバイナリはマイグレーションを
-//! 適用しない (server-rs の `migrate` で適用済みの DB に繋ぐ)。
+//!   server-rs-topcoat            HTTP サーバを起動 (既定)
+//!   server-rs-topcoat migrate    同梱マイグレーションを適用して終了 (使い捨てコンテナで明示的に実行する)
+//!
+//! DB スキーマとマイグレーションは server-rs のものを使う (`server_rs::migrate` を呼ぶだけ)。
+//! サーバ起動時には適用しない。
 
 mod app;
 
@@ -21,6 +24,14 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
+    match std::env::args().nth(1).as_deref() {
+        None | Some("serve") => serve().await,
+        Some("migrate") => server_rs::migrate().await,
+        Some(other) => anyhow::bail!("unknown command: {other} (serve | migrate)"),
+    }
+}
+
+async fn serve() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     let db = build_db(&config.database_url).await?;
 

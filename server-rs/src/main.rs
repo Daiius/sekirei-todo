@@ -6,8 +6,7 @@
 
 use std::time::Duration;
 
-use anyhow::Context;
-use server_rs::{Config, MIGRATIONS, app, build_db, session_store::ToastySessionStore};
+use server_rs::{Config, app, build_db, session_store::ToastySessionStore};
 use tower_sessions::ExpiredDeletion;
 use tracing_subscriber::EnvFilter;
 
@@ -21,20 +20,13 @@ async fn main() -> anyhow::Result<()> {
 
     match std::env::args().nth(1).as_deref() {
         None | Some("serve") => serve().await,
-        Some("migrate") => migrate().await,
+        Some("migrate") => server_rs::migrate().await,
         Some("openapi") => {
             println!("{}", app::openapi().to_pretty_json()?);
             Ok(())
         }
         Some(other) => anyhow::bail!("unknown command: {other} (serve | migrate | openapi)"),
     }
-}
-
-async fn migrate() -> anyhow::Result<()> {
-    let db = build_db(&Config::database_url()?).await?;
-    let report = MIGRATIONS.apply(&db).await.context("apply migrations")?;
-    tracing::info!(applied = report.applied(), skipped = report.skipped(), "migrations done");
-    Ok(())
 }
 
 async fn serve() -> anyhow::Result<()> {

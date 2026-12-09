@@ -26,5 +26,7 @@ FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app
 COPY --from=build /out/ /app/
 EXPOSE 4000
-# マイグレーションは持たない。server-rs の `migrate` で適用済みの DB に繋ぐ。
+# 既定 (引数なし) はサーバを起動する。起動時にはマイグレーションを適用しない。
+# 適用は同じイメージを使い捨てで `migrate` 引数付きで走らせる (ENTRYPOINT が実行ファイルなので引数だけ渡す):
+#   docker run --rm <DB 接続用の env> <image> migrate
 ENTRYPOINT ["/app/server-rs-topcoat"]
