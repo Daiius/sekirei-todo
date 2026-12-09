@@ -57,6 +57,30 @@ API 用のドメインは**残る**。rewrite の宛先は絶対 URL なので�
 drizzleAdapter を使う better-auth は DB との接続を前提にするので、VPS 上の server-ts に置き、
 Next.js は HTTP 経由で session を確認する形にしている（[02](./02-auth.md)）。
 
+## Topcoat 版（server-rs-topcoat）
+
+上記の Next.js + server-ts の経路とは**独立した、もう 1 つの実装**である。
+**Axum + Topcoat（Rust の SSR）** が HTML・認証・DB アクセスを 1 バイナリで返し、
+Next.js も API への 1 ホップも挟まない。
+
+```
+[Browser] ── HTTPS ──► [server-rs-topcoat]   https://<topcoat-domain>
+                        ・/ , /tasks       → Topcoat SSR（一覧の部分更新は shard / procedure）
+                        ・/api/auth/*      → server-rs の GitHub OAuth（axum-login + tower-sessions）
+                                  │
+                                  ▼
+                        [Postgres]（スキーマは Toasty のモデルから生成した server-rs のマイグレーション）
+```
+
+- **Next.js / server-ts / MySQL のどれとも共有しない。** DB は Postgres で、`tasks.userId` が
+  GitHub の numeric id を持つ旧スキーマ（[03](./03-data-model.md)）とは別物である。
+- **GitHub OAuth App も別に持つ。** callback は `https://<topcoat-domain>/api/auth/callback/github`。
+- モデル・認証・セッションストア・マイグレーションは `server-rs` をそのまま使う（コピーしない）。
+  マイグレーションはサーバ起動時には適用せず、`server-rs-topcoat migrate` を明示的に走らせる。
+- 単一オリジンの原則はここでも同じで、ブラウザが踏むオリジンは `<topcoat-domain>` の 1 つだけである。
+- Next.js を server-rs に向ける実装（OpenAPI から生成した型で叩く）は main には無く、
+  `experiment/server-rs` ブランチにある。
+
 ## インフラの置き場所とその理由
 
 Next.js は PaaS、API と DB は自前の VPS に置いている。実スペックや事業者名はここには書かないが、
@@ -103,6 +127,13 @@ pnpm workspace で 4 つに分けている。
 `exports` は `types` だけを公開し（`./src/app.ts`）、Next.js 側は `hc<AppType>`（Hono の
 型付きクライアント）で API の型を共有する。実行時に server-ts のコードが Next.js のバンドルへ
 入ることはない。
+
+### Rust のクレート（pnpm workspace の外）
+
+| クレート | 役割 | 依存 |
+|---|---|---|
+| [`server-rs/`](../server-rs) | Axum + Toasty + axum-login。モデル・GitHub OAuth・セッションストア・Postgres のマイグレーション | - |
+| [`server-rs-topcoat/`](../server-rs-topcoat) | Topcoat 版の本体（下記 §Topcoat 版） | `server-rs`（path 依存） |
 
 ### バージョンの共通化
 

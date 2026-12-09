@@ -1,0 +1,19 @@
+# dev 用。ソースは compose の develop.watch (sync+restart) で同期し、再起動のたびに
+# アセットの書き出しと `cargo run` が target ボリュームを使って差分ビルドする。
+FROM rust:1-slim-trixie
+
+# ブラウザ側ランタイム (topcoat.js) を実行ファイルの隣の assets/ に書き出す CLI。
+# topcoat クレートと同じ版に揃える (Cargo.toml の `topcoat = "=0.12.1"`)。
+RUN cargo install topcoat-cli --version 0.12.1 --locked
+
+ENV CARGO_TARGET_DIR=/cargo-target
+# server-rs-topcoat は ../server-rs を path 依存で使う。Toasty のフォークは cargo が GitHub から取得する。
+WORKDIR /workspace
+COPY server-rs ./server-rs
+COPY server-rs-topcoat ./server-rs-topcoat
+WORKDIR /workspace/server-rs-topcoat
+
+# `topcoat asset bundle` は feature を渡せないので feature 無しでビルドして assets/ を書き出し、
+# その後 dev-tools 付きで同じ場所に実行ファイルを作り直す。assets/ はそのまま残る
+# (ランタイムのアセット ID は topcoat-runtime 側の宣言で決まり、こちらの feature に依らない)。
+CMD ["sh", "-c", "topcoat asset bundle && exec cargo run --features dev-tools"]

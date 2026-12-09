@@ -1,0 +1,16 @@
+/* Tailwind の入力。scripts/tailwind.sh が assets/tailwind.css (コミット対象) を生成する。
+   中身は nextjs/src/app/globals.css と同じ。走査対象だけを src/ の Rust に絞る。 */
+@import "tailwindcss" source(none);
+@source "../src";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --animate-tail-wag: tail-wag-keyframes 5s infinite;
+
+  @keyframes tail-wag-keyframes {
+    0%,4%,8%,100% { transform: rotate(0deg) }
+    0.5%, 4.5% { transform: rotate(-25deg) }
+    2%,6% { transform: rotate(25deg) }
+  }
+}

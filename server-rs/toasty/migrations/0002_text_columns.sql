@@ -1,0 +1,2 @@
+ALTER TABLE "users" ALTER COLUMN "name" TYPE TEXT;
+ALTER TABLE "tasks" ALTER COLUMN "description" TYPE TEXT;

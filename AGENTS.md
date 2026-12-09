@@ -85,6 +85,16 @@ drizzle 系のバージョンを共通化している（`minimumReleaseAge: 4320
 | [`database/`](./database) | drizzle スキーマ + 共通 DB クライアント + migrate / seed エントリ | （依存として両方から使用） |
 | [`honox/`](./honox) | 実験用（現在未使用・依存の最新化のみ） | - |
 
+Rust のクレート（pnpm workspace の外。Next.js + server-ts の経路とは独立した Topcoat 版
+→ [`prd/01-architecture.md`](./prd/01-architecture.md) §Topcoat 版）:
+
+| クレート | 役割 | デプロイ先 |
+|---|---|---|
+| [`server-rs/`](./server-rs) | Axum + Toasty + axum-login。モデル・GitHub OAuth・セッション・Postgres マイグレーション | （path 依存として server-rs-topcoat から使用） |
+| [`server-rs-topcoat/`](./server-rs-topcoat) | Topcoat (SSR) 版の本体。HTML・認証・DB を 1 バイナリで返す | VPS |
+
+⚠ Next.js を server-rs に向ける変更は main に**無い**（`experiment/server-rs` ブランチ）。
+
 ## 開発コマンド
 
 database / server-ts / nextjs の 3 つとも compose で動かす。ホストに公開するポートは **nextjs の 1 本だけ**。
@@ -98,6 +108,11 @@ pnpm db:seed                  # テストデータ投入（冪等）
 pnpm db:generate              # スキーマから SQL 生成（DB には接続しない）
 pnpm dev:session              # dev 用 session cookie を発行（OAuth を通さずログイン済みにする）
 
+pnpm dev:rst                  # Topcoat 版: postgres + server-rs + server-rs-topcoat → http://localhost:3200
+pnpm dev:rst:down
+pnpm rs:migrate               # Postgres に server-rs の同梱マイグレーションを適用（pnpm dev:rst 起動中）
+pnpm rs:generate --name <n>   # Toasty モデルの変更から SQL を生成（DB には接続しない）
+
 pnpm dev:remote               # リモート dev（.env.remote 差分のみ・Cloudflare Tunnel 越し）
 pnpm dev:remote:logs / :down
 
@@ -107,6 +122,9 @@ docker compose down -v        # mysql-data volume も消して完全リセット
 
 - `pnpm dev` は `docker compose watch` ではなく **`up --build --watch`**（`watch` 単体だと
   コンテナが起動しないことがあったため）。
+- Topcoat 版（`dev:rst`）は `compose.rs.yml` + `compose.rs-topcoat.yml` を重ね、database / server-ts / nextjs を
+  profile `ts` に退避して起動しない。公開ポートは server-rs-topcoat の 3200 だけで、既定は `127.0.0.1` に束縛する
+  （認証なしの dev-login があるため。変えるときは `TOPCOAT_BIND`。→ [`server-rs-topcoat/README.md`](./server-rs-topcoat/README.md)）。
 - `db:migrate` / `db:seed` / `dev:session` は **`docker compose exec server-ts`** 経由。
   **`pnpm dev` が上がっている必要がある**（未起動ならそのまま失敗する）。
 - DB に直接つなぐ: `docker compose exec database mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"`
@@ -124,6 +142,7 @@ docker compose down -v        # mysql-data volume も消して完全リセット
 | `.env.server-ts` | `BETTER_AUTH_SECRET`・`GITHUB_CLIENT_*` | server-ts コンテナ |
 | `.env.nextjs` | `API_URL` ほか（`nextjs/.env.local` が symlink で参照） | Next.js dev / build |
 | `.env.remote` | リモート dev の差分 3 変数（雛形は `.env.remote.example`） | `pnpm dev:remote` |
+| `.env.postgres` | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Topcoat 版の postgres / server-rs / server-rs-topcoat（`.env.server-ts` からは `GITHUB_CLIENT_*` だけ使う） |
 
 - dev では `BETTER_AUTH_URL` / `TRUSTED_ORIGINS` を compose の `environment:` が `PUBLIC_ORIGIN`
   から配るので、env ファイル側の同名の値は上書きされる。
@@ -191,6 +210,10 @@ cd database  && ./node_modules/.bin/tsc --noEmit
 cd server-ts && ./node_modules/.bin/tsc --noEmit
 cd nextjs    && ./node_modules/.bin/tsc --noEmit
 docker compose config -q      # compose ファイルの構文確認（⚠ -q を必ず付ける。無いと secret が stdout に出る）
+docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml config -q   # Topcoat 版の compose
+
+cd server-rs         && cargo test   # Rust のクレート（server-rs-topcoat は外部 DB 不要の結合テストあり）
+cd server-rs-topcoat && cargo test
 ```
 
 - ⚠ **`honox` は静的チェックの対象外**（未使用の実験用パッケージで、`tsc --noEmit` が通らない）。

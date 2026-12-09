@@ -1,0 +1,32 @@
+# 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
+# dev-tools feature は付けない = dev 用ログインは入らない。
+#
+# リポジトリルートで: docker build -f server-rs-topcoat/Dockerfile.prod .
+# Toasty のフォークは Cargo.lock が固定した commit を GitHub から取得する (server-rs/Dockerfile.prod を参照)。
+FROM rust:1-slim-trixie AS build
+# ブラウザ側ランタイム (topcoat.js) を書き出す CLI。topcoat クレートと同じ版に揃える。
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo install topcoat-cli --version 0.12.1 --locked
+WORKDIR /src
+COPY server-rs ./server-rs
+COPY server-rs-topcoat ./server-rs-topcoat
+WORKDIR /src/server-rs-topcoat
+# `topcoat asset bundle` は内部で `cargo build` を (--locked 無しで) 呼ぶので、先に --locked で
+# ビルドしておく (lock がずれていればここで落ちる。bundle 側のビルドは差分なしで終わる)。
+# 実行ファイルと assets/ は隣に置く (AssetBundle::load は current_exe の隣を見る)。
+# target はキャッシュマウントなので、同じ RUN の中で /out に取り出す。
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/src/server-rs-topcoat/target \
+    cargo build --release --locked \
+ && topcoat asset bundle --release --out /out/assets \
+ && cp target/release/server-rs-topcoat /out/server-rs-topcoat
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+WORKDIR /app
+COPY --from=build /out/ /app/
+EXPOSE 4000
+# 既定 (引数なし) はサーバを起動する。起動時にはマイグレーションを適用しない。
+# 適用は同じイメージを使い捨てで `migrate` 引数付きで走らせる (ENTRYPOINT が実行ファイルなので引数だけ渡す):
+#   docker run --rm <DB 接続用の env> <image> migrate
+ENTRYPOINT ["/app/server-rs-topcoat"]

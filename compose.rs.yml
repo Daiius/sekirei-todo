@@ -1,0 +1,65 @@
+# server-rs (Axum + Toasty) + Postgres を足す差分。単体では使わず compose.rs-topcoat.yml と重ねる:
+#
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch
+#
+# base の database / server-ts / nextjs は profile "ts" に退避して起動しない
+# (main の nextjs は server-ts 向けのまま。nextjs を server-rs に向ける変更は experiment/server-rs にある)。
+# ここで起動するのは postgres と server-rs だけ。server-rs はマイグレーションの適用 (`pnpm rs:migrate`)
+# と生成 (`pnpm rs:generate`) に使い、ホストには公開しない。
+services:
+  database:
+    profiles: ["ts"]
+  server-ts:
+    profiles: ["ts"]
+  nextjs:
+    profiles: ["ts"]
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: sekirei-todo-postgres
+    env_file:
+      - .env.postgres
+    # ホストには公開しない。触るときは `docker compose exec postgres psql -U "$POSTGRES_USER"`。
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server-rs:
+    build:
+      context: .
+      dockerfile: server-rs/Dockerfile.dev
+    container_name: sekirei-todo-server-rs
+    env_file:
+      - .env.postgres
+      - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
+    environment:
+      DB_HOST: postgres
+      PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:-http://localhost:3000}'
+      RUST_LOG: 'info,server_rs=debug,toasty=warn'
+    expose:
+      - "4000"
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      # git 依存 (Toasty のフォーク) の取得先。作り直しのたびに clone し直さないように残す。
+      - cargo-git:/usr/local/cargo/git
+      - cargo-target:/cargo-target
+    depends_on:
+      postgres:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server-rs
+          target: /workspace/server-rs
+          ignore:
+            - target/
+
+volumes:
+  pg-data:
+  cargo-registry:
+  cargo-git:
+  cargo-target:

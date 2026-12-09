@@ -1,0 +1,49 @@
+# compose.rs.yml の上に重ねて、Topcoat だけで描く版 (server-rs-topcoat) を足す差分。
+#
+#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch
+#   (= pnpm dev:rst。起動するのは postgres / server-rs / server-rs-topcoat の 3 つ)
+#
+# DB は server-rs と同じ postgres を使う (スキーマも同じ)。マイグレーションは server-rs の同梱分で、
+# dev では `pnpm rs:migrate` で適用する (`server-rs-topcoat migrate` でも同じものが適用される)。
+services:
+  server-rs-topcoat:
+    build:
+      context: .
+      dockerfile: server-rs-topcoat/Dockerfile.dev
+    container_name: sekirei-todo-server-rs-topcoat
+    env_file:
+      - .env.postgres
+      - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
+    environment:
+      DB_HOST: postgres
+      # ブラウザから見えるオリジン。OAuth の redirect_uri と cookie の Secure 判定に使う。
+      PUBLIC_ORIGIN: '${TOPCOAT_PUBLIC_ORIGIN:-http://localhost:3200}'
+      RUST_LOG: 'info,server_rs_topcoat=debug,server_rs=debug,toasty=warn'
+    # Next.js を通さず、このサービスが直接ブラウザに HTML を返す。
+    ports:
+      # 既定は 127.0.0.1 だけ (dev-tools の dev-login を LAN に出さない)。外から使うなら TOPCOAT_BIND で明示する。
+      - '${TOPCOAT_BIND:-127.0.0.1:3200}:4000'
+    volumes:
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
+      # 他の実装とは別の target (同時にビルドしてもロックを取り合わない)。
+      - cargo-target-topcoat:/cargo-target
+    depends_on:
+      postgres:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./server-rs-topcoat
+          target: /workspace/server-rs-topcoat
+          ignore:
+            - target/
+        # path 依存の server-rs (モデル・認証・セッションストア) の変更も拾う。
+        - action: sync+restart
+          path: ./server-rs
+          target: /workspace/server-rs
+          ignore:
+            - target/
+
+volumes:
+  cargo-target-topcoat:
