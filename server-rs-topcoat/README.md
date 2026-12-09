@@ -1,8 +1,8 @@
-# server-rs-topcoat（実験）
+# server-rs-topcoat
 
-sekirei-todo を **Topcoat（Rust の SSR フレームワーク）だけで描く**実験。Next.js（Vercel）と
-API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返す。縦切りの試作で、画面は
-`/`（ログイン導線）と `/tasks`（一覧・追加・その場編集・削除）だけ。
+sekirei-todo を **Topcoat（Rust の SSR フレームワーク）だけで描く**版。Next.js（Vercel）と
+API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返す。Next.js + server-ts の経路とは
+独立して動く（DB も OAuth App も別）。画面は `/`（ログイン導線）と `/tasks`（一覧・追加・その場編集・削除）だけ。
 見た目と操作は Next.js 版（`nextjs/src/components/*`）にそろえている（クラスもそのまま写した）。
 
 ## 構成
@@ -11,7 +11,7 @@ API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返
 |---|---|---|
 | HTML / ルーティング | topcoat `=0.12.1`（`router` `view` `serve` `tower` `runtime` `asset`） | 既定 feature は切って必要分だけ選ぶ |
 | モデル・認証・セッション | **server-rs を path 依存で再利用** | `models` / `auth::Backend` / `ToastySessionStore` / `Config` をそのまま使う |
-| DB | server-rs と同じ Postgres・同じスキーマ | マイグレーションは持たない（server-rs の `migrate` で適用済みの DB に繋ぐ） |
+| DB | server-rs と同じ Postgres・同じスキーマ | マイグレーションは server-rs の同梱分。`server-rs-topcoat migrate` で適用して終了する（サーバ起動時には適用しない） |
 | CSS | Tailwind v4（Next.js 版と同じ 4.3.3・同じクラス） | 生成物 `assets/tailwind.css` をコミットする。ビルドに Tailwind は要らない |
 
 server-rs 側には挙動を変えない公開だけを足した（`app::auth_layer` の切り出し、
@@ -68,10 +68,13 @@ Node / npm は使わない。`src/` のクラスを変えたら実行し、生�
 ## コマンド（リポジトリルートで）
 
 ```sh
-pnpm dev:rst          # postgres + server-rs + nextjs + server-rs-topcoat（http://localhost:3200）
+pnpm dev:rst          # postgres + server-rs + server-rs-topcoat（http://localhost:3200）
 pnpm rs:migrate       # スキーマは server-rs のマイグレーションで作る
 pnpm dev:rst:down
 ```
+
+- 本番イメージ（`Dockerfile.prod`）では、同じイメージを使い捨てで `migrate` 引数付きで起動して適用する
+  （ENTRYPOINT が実行ファイルなので、`docker run --rm ... <image> migrate`）。
 
 - dev ログイン: `http://localhost:3200/api/auth/dev-login`（`dev-tools` feature のときだけ存在）。
 - GitHub OAuth の callback は `<PUBLIC_ORIGIN>/api/auth/callback/github`。

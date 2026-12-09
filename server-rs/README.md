@@ -1,7 +1,11 @@
-# server-rs（実験）
+# server-rs
 
-server-ts（Hono + better-auth + MySQL）を **Axum + Toasty + axum-login + Postgres** に置き換える実験。
-Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
+server-ts（Hono + better-auth + MySQL）を **Axum + Toasty + axum-login + Postgres** で書き直した API。
+main では **[server-rs-topcoat](../server-rs-topcoat/) の土台**（モデル・認証・セッションストア・
+マイグレーション）として使い、単体ではデプロイしない。
+
+⚠ Next.js を server-rs に向ける変更（OpenAPI から生成した型で `openapi-fetch` で叩く）は
+main には無く、`experiment/server-rs` ブランチにある。main の `nextjs/` は server-ts 向けのまま。
 
 ## 構成
 
@@ -10,7 +14,7 @@ Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
 | HTTP | axum 0.8 | |
 | ORM / マイグレーション | toasty 0.12（`postgresql`, `jiff`, `migration`） | SQL は `toasty/` に生成し、`embed_migrations!` でバイナリに同梱 |
 | 認証 | axum-login 0.19 + tower-sessions 0.15 + oauth2 5 | GitHub OAuth（state + PKCE S256）。セッションストアは Toasty で自前実装 |
-| 型伝播 | utoipa 6 + utoipa-axum 0.3 → `openapi.json` → openapi-typescript → openapi-fetch | 配線するルートと spec は同じ `OpenApiRouter` から作るので、ずれない |
+| API 仕様 | utoipa 6 + utoipa-axum 0.3 → `openapi.json` | 配線するルートと spec は同じ `OpenApiRouter` から作るので、ずれない。Next.js 側の型生成は `experiment/server-rs` にだけある |
 
 ### テーブル
 
@@ -25,11 +29,12 @@ Next.js 側は OpenAPI から生成した型（`openapi-fetch`）で叩く。
 ## コマンド（リポジトリルートで）
 
 ```sh
-pnpm dev:rs            # postgres + server-rs + nextjs（server-ts / MySQL は起動しない）
-pnpm rs:migrate        # 同梱マイグレーションを適用（本番と同じ経路・冪等）
+pnpm dev:rst           # postgres + server-rs + server-rs-topcoat（MySQL / server-ts / nextjs は起動しない）
+pnpm rs:migrate        # 同梱マイグレーションを適用（本番と同じ経路・冪等。pnpm dev:rst が上がっている必要がある）
 pnpm rs:generate --name <name>   # モデル変更から SQL を生成（DB には接続しない。`toasty migrate generate --bin server-rs`）
-pnpm rs:openapi        # openapi.json を出し、nextjs の api-schema.d.ts を作り直す
 ```
+
+- `openapi.json` を作り直すときは `server-rs/` で `cargo run -q -- openapi > openapi.json`（DB 不要）。
 
 - `.env.postgres`（`POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`）が要る。postgres コンテナと共有する。
 - `.env.server-ts` からは `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` だけを使う。
