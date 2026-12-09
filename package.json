@@ -19,6 +19,10 @@
     "db:generate": "pnpm --filter database generate",
     "db:migrate": "docker compose exec server-ts pnpm --filter database migrate",
     "db:seed": "docker compose exec server-ts pnpm --filter database seed",
-    "dev:session": "docker compose exec server-ts pnpm --filter server-ts session"
+    "dev:session": "docker compose exec server-ts pnpm --filter server-ts session",
+    "dev:rst": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch",
+    "dev:rst:down": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml down",
+    "rs:migrate": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml exec server-rs cargo run -q --features dev-tools -- migrate",
+    "rs:generate": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml run --rm --no-deps -v ./server-rs:/workspace/server-rs server-rs cargo run -q --features cli --bin toasty -- migrate generate --bin server-rs"
   }
 }
