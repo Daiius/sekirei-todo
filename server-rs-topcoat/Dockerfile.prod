@@ -25,6 +25,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app
 COPY --from=build /out/ /app/
+# どのコミットからビルドしたか (CI が 40 桁の SHA を渡す)。VPS の入れ替えがイメージの版の照合に使う。
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=${GIT_COMMIT}
+LABEL org.opencontainers.image.source="https://github.com/Daiius/sekirei-todo"
 EXPOSE 4000
 # 既定 (引数なし) はサーバを起動する。起動時にはマイグレーションを適用しない。
 # 適用は同じイメージを使い捨てで `migrate` 引数付きで走らせる (ENTRYPOINT が実行ファイルなので引数だけ渡す):
