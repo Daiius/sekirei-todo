@@ -79,7 +79,7 @@ pnpm dev:rst:down
 - dev ログイン: `http://localhost:3200/api/auth/dev-login`（`dev-tools` feature のときだけ存在）。
 - GitHub OAuth の callback は `<PUBLIC_ORIGIN>/api/auth/callback/github`。
   ローカルでは `http://localhost:3200/...` になるので、使うなら別の OAuth App が要る。
-- `TOPCOAT_BIND`（既定 `3200`）でホスト側のポート、`TOPCOAT_PUBLIC_ORIGIN` で公開オリジンを変える。
+- `TOPCOAT_BIND`（既定 `127.0.0.1:3200`。dev-login を LAN に出さないため）でホスト側の待ち受け、`TOPCOAT_PUBLIC_ORIGIN` で公開オリジンを変える。
 
 ## 検査
 

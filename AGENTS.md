@@ -123,8 +123,8 @@ docker compose down -v        # mysql-data volume も消して完全リセット
 - `pnpm dev` は `docker compose watch` ではなく **`up --build --watch`**（`watch` 単体だと
   コンテナが起動しないことがあったため）。
 - Topcoat 版（`dev:rst`）は `compose.rs.yml` + `compose.rs-topcoat.yml` を重ね、database / server-ts / nextjs を
-  profile `ts` に退避して起動しない。公開ポートは server-rs-topcoat の 3200（`TOPCOAT_BIND`）だけ
-  （→ [`server-rs-topcoat/README.md`](./server-rs-topcoat/README.md)）。
+  profile `ts` に退避して起動しない。公開ポートは server-rs-topcoat の 3200 だけで、既定は `127.0.0.1` に束縛する
+  （認証なしの dev-login があるため。変えるときは `TOPCOAT_BIND`。→ [`server-rs-topcoat/README.md`](./server-rs-topcoat/README.md)）。
 - `db:migrate` / `db:seed` / `dev:session` は **`docker compose exec server-ts`** 経由。
   **`pnpm dev` が上がっている必要がある**（未起動ならそのまま失敗する）。
 - DB に直接つなぐ: `docker compose exec database mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"`

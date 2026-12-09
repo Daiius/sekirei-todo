@@ -21,7 +21,8 @@ services:
       RUST_LOG: 'info,server_rs_topcoat=debug,server_rs=debug,toasty=warn'
     # Next.js を通さず、このサービスが直接ブラウザに HTML を返す。
     ports:
-      - '${TOPCOAT_BIND:-3200}:4000'
+      # 既定は 127.0.0.1 だけ (dev-tools の dev-login を LAN に出さない)。外から使うなら TOPCOAT_BIND で明示する。
+      - '${TOPCOAT_BIND:-127.0.0.1:3200}:4000'
     volumes:
       - cargo-registry:/usr/local/cargo/registry
       - cargo-git:/usr/local/cargo/git
