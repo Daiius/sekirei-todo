@@ -58,6 +58,9 @@ jobs:
           echo "ビルドする版: $T（この回の先頭 ${{ github.sha }}）" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "sha=$T" >> "$GITHUB_OUTPUT"
 
+      # 既定の docker ドライバは cache の export（下の cache-to: type=gha）に対応しないので、docker-container ドライバを用意する
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
@@ -87,7 +90,8 @@ jobs:
           # 版の照合用（GIT_COMMIT。40 桁）。VPS の入れ替えが、動いているイメージのコミットを読む
           build-args: |
             GIT_COMMIT=${{ steps.pick.outputs.sha }}
-          push: ${{ github.ref_name == 'main' || inputs.push }}
+          # main への push では必ず push する。手動起動（workflow_dispatch）は入力の push に従う（false ならビルドの確認だけ）
+          push: ${{ github.event_name == 'push' || inputs.push }}
           tags: ${{ steps.tags.outputs.tags }}
 
   # `latest`（本番が追いかけるタグ）を動かす job。ビルドと SHA のタグの push が済んだ回のあとに走る。
@@ -104,7 +108,8 @@ jobs:
   # latest を動かさずに失敗で終える。結果と理由は実行の Summary に出す。
   promote:
     needs: build-and-push
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # push=false の手動起動では latest も動かさない
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || inputs.push)
     runs-on: ubuntu-latest
     concurrency:
       group: build-push-topcoat-promote
