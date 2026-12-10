@@ -2,13 +2,14 @@
 # dev-tools feature は付けない = dev 用ログインは入らない。
 #
 # リポジトリルートで: docker build -f server-rs-topcoat/Dockerfile.prod .
-# Toasty のフォークは Cargo.lock が固定した commit を GitHub から取得する (server-rs/Dockerfile.prod を参照)。
+# server-rs-drizzle を path 依存で使う。そのマイグレーション (server-rs-drizzle/drizzle/) は
+# include_migrations! で実行ファイルに同梱されるので、実行イメージには要らない。
 FROM rust:1-slim-trixie AS build
 # ブラウザ側ランタイム (topcoat.js) を書き出す CLI。topcoat クレートと同じ版に揃える。
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo install topcoat-cli --version 0.12.1 --locked
 WORKDIR /src
-COPY server-rs ./server-rs
+COPY server-rs-drizzle ./server-rs-drizzle
 COPY server-rs-topcoat ./server-rs-topcoat
 WORKDIR /src/server-rs-topcoat
 # `topcoat asset bundle` は内部で `cargo build` を (--locked 無しで) 呼ぶので、先に --locked で
@@ -16,7 +17,6 @@ WORKDIR /src/server-rs-topcoat
 # 実行ファイルと assets/ は隣に置く (AssetBundle::load は current_exe の隣を見る)。
 # target はキャッシュマウントなので、同じ RUN の中で /out に取り出す。
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/server-rs-topcoat/target \
     cargo build --release --locked \
  && topcoat asset bundle --release --out /out/assets \

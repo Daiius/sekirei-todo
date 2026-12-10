@@ -1,6 +1,6 @@
 name: Build and push topcoat image
 
-# Topcoat 版（server-rs-topcoat。server-rs を path 依存で使う）の本番イメージを、それらを変えた main への push でビルドし、
+# Topcoat 版（server-rs-topcoat。server-rs-drizzle を path 依存で使う）の本番イメージを、それらを変えた main への push でビルドし、
 # `<SHA>` のタグで push する。`latest` は下の job「promote」が動かす。
 # 本番は `latest` を追いかけて入れ替わる（その仕組みと登録はリポジトリの外）。
 # ⚠ マイグレーションは流さない（prd/01-architecture.md §Topcoat 版）。スキーマを変えるときは手順が別にある。
@@ -11,7 +11,7 @@ on:
     # Topcoat 版に関係のないマージ（nextjs・server-ts・文書）では動かさない。動かすと latest のダイジェストが変わり（GIT_COMMIT が変わる）、
     # VPS の追従が本番の画面をそのたびに再起動する。下の promote の突き合わせ先も、同じパスで決める
     paths:
-      - 'server-rs/**'
+      - 'server-rs-drizzle/**'
       - 'server-rs-topcoat/**'
       - '.github/workflows/build-push-topcoat.yml'
   workflow_dispatch:
@@ -24,7 +24,7 @@ on:
 env:
   IMAGE_NAME: ghcr.io/daiius/sekirei-todo-topcoat
   # このイメージに効くパス。上の on.push.paths と同じものを並べる（ビルドする版 T と、latest の突き合わせ先 T を、この一覧で決める）
-  IMAGE_PATHS: server-rs server-rs-topcoat .github/workflows/build-push-topcoat.yml
+  IMAGE_PATHS: server-rs-drizzle server-rs-topcoat .github/workflows/build-push-topcoat.yml
 
 jobs:
   build-and-push:
@@ -81,7 +81,7 @@ jobs:
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          # server-rs を path 依存で使うので、コンテキストはリポジトリのルート（.dockerignore が target/ などを除く）
+          # server-rs-drizzle を path 依存で使うので、コンテキストはリポジトリのルート（.dockerignore が target/ などを除く）
           context: .
           file: server-rs-topcoat/Dockerfile.prod
           # 層のキャッシュ（topcoat-cli の cargo install など）。cargo の --mount=type=cache の中身は持ち越されない
