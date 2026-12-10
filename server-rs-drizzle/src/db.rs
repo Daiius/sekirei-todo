@@ -51,11 +51,19 @@ async fn connect(config: &tokio_postgres::Config) -> Result<Db, tokio_postgres::
 }
 
 pub fn build_pool(database_url: &str) -> anyhow::Result<Pool> {
-    let config: tokio_postgres::Config = database_url.parse().context("parse DATABASE_URL")?;
+    pool_with_config(parse(database_url)?)
+}
+
+/// 接続設定からプールを作る (テストが使い捨ての database 名に差し替えて使う)。
+pub fn pool_with_config(config: tokio_postgres::Config) -> anyhow::Result<Pool> {
     Pool::builder(Manager { config })
         .max_size(8)
         .build()
         .context("build pool")
+}
+
+fn parse(database_url: &str) -> anyhow::Result<tokio_postgres::Config> {
+    database_url.parse().context("parse DATABASE_URL")
 }
 
 /// `drizzle/` 以下の生成済みマイグレーション (コンパイル時に同梱)。
@@ -70,8 +78,12 @@ fn migrations() -> Vec<drizzle::migrations::Migration> {
 /// 履歴 (`drizzle.__drizzle_migrations`) の行と一緒に commit する
 /// (drizzle-orm / `drizzle migrate` CLI は全体を 1 トランザクション)。
 pub async fn migrate(database_url: &str) -> anyhow::Result<()> {
-    let config: tokio_postgres::Config = database_url.parse().context("parse DATABASE_URL")?;
-    let mut db = connect(&config).await.context("connect to postgres")?;
+    migrate_with_config(&parse(database_url)?).await
+}
+
+/// [`migrate`] の接続設定版。
+pub async fn migrate_with_config(config: &tokio_postgres::Config) -> anyhow::Result<()> {
+    let mut db = connect(config).await.context("connect to postgres")?;
     let outcome = db
         .migrate(&migrations(), Tracking::POSTGRES)
         .await

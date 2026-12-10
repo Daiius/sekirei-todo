@@ -20,11 +20,7 @@ async fn main() -> anyhow::Result<()> {
 
     match std::env::args().nth(1).as_deref() {
         None | Some("serve") => serve().await,
-        Some("migrate") => {
-            db::migrate(&Config::database_url()?).await?;
-            tracing::info!("migrations done");
-            Ok(())
-        }
+        Some("migrate") => server_rs_drizzle::migrate().await,
         Some("openapi") => {
             println!("{}", app::openapi().to_pretty_json()?);
             Ok(())

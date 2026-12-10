@@ -1,5 +1,8 @@
 //! タスク CRUD。すべてログイン必須 (`CurrentUser`)。
 //! 他人のタスクには触れないよう、更新・削除は必ず (id, user_id) の両方で絞る。
+//!
+//! DB の読み書きは `pub` の関数 ([`list_for_user`] など) にまとめ、HTTP ハンドラと
+//! server-rs-topcoat の両方から使う (所有者の絞り込みを 1 箇所に保つ)。
 
 use axum::{
     Json,
@@ -10,6 +13,7 @@ use drizzle::core::{
     asc,
     expr::{and, eq},
 };
+use drizzle::error::DrizzleError;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -23,7 +27,7 @@ use crate::{
     schema::{InsertTasks, Schema, SelectTasks, UpdateTasks, tasks_returning},
 };
 
-const DESCRIPTION_MAX: usize = 512;
+pub const DESCRIPTION_MAX: usize = 512;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -63,7 +67,7 @@ pub struct TaskPatch {
     pub done: Option<bool>,
 }
 
-fn validate_description(d: &str) -> AppResult<()> {
+pub fn validate_description(d: &str) -> AppResult<()> {
     let len = d.chars().count();
     if len == 0 || len > DESCRIPTION_MAX {
         return Err(AppError::BadRequest(format!(
@@ -94,14 +98,7 @@ async fn list_tasks(
     CurrentUser(user): CurrentUser,
 ) -> AppResult<Json<Vec<Task>>> {
     let db = state.db.get().await?;
-    let Schema { tasks, .. } = Schema::new();
-    let tasks: Vec<SelectTasks> = db
-        .select(())
-        .from(tasks)
-        .r#where(eq(tasks.user_id, user.id))
-        .order_by([asc(tasks.created_at), asc(tasks.id)])
-        .all()
-        .await?;
+    let tasks = list_for_user(&db, user.id).await?;
     Ok(Json(tasks.into_iter().map(Into::into).collect()))
 }
 
@@ -124,15 +121,7 @@ async fn create_task(
 ) -> AppResult<(StatusCode, Json<Task>)> {
     validate_description(&body.description)?;
     let db = state.db.get().await?;
-    let Schema { tasks, .. } = Schema::new();
-    // done / created_at は DB の DEFAULT が入り、RETURNING で戻ってくる。
-    let task: SelectTasks = db
-        .insert(tasks)
-        .value(InsertTasks::new(user.id, body.description))
-        .returning(tasks_returning(tasks))
-        .get()
-        .await?
-        .ok_or_else(|| anyhow::anyhow!("INSERT .. RETURNING returned no row"))?;
+    let task = insert_task(&db, user.id, body.description).await?;
     Ok((StatusCode::CREATED, Json(task.into())))
 }
 
@@ -160,24 +149,7 @@ async fn update_task(
         validate_description(d)?;
     }
     let db = state.db.get().await?;
-    let Schema { tasks, .. } = Schema::new();
-    // UpdateTasks は「1 列以上 set した」ことを型で持つ (空の SET は書けない)。
-    // 何も来なければ UPDATE を出さずに現在の行を返す。
-    let set = match (patch.description, patch.done) {
-        (None, None) => return Ok(Json(owned_task(&db, user.id, id).await?.into())),
-        (Some(d), None) => UpdateTasks::default().with_description(d),
-        (None, Some(done)) => UpdateTasks::default().with_done(done),
-        (Some(d), Some(done)) => UpdateTasks::default().with_description(d).with_done(done),
-    };
-    // (id, user_id) で絞った UPDATE .. RETURNING 1 本。0 行なら他人のタスクか存在しない → 404。
-    let task: Option<SelectTasks> = db
-        .update(tasks)
-        .set(set)
-        .r#where(and(eq(tasks.id, id), eq(tasks.user_id, user.id)))
-        .returning(tasks_returning(tasks))
-        .get()
-        .await?;
-    Ok(Json(task.ok_or(AppError::NotFound)?.into()))
+    Ok(Json(update_owned(&db, user.id, id, patch).await?.into()))
 }
 
 /// タスクを削除する。
@@ -197,22 +169,86 @@ async fn delete_task(
     CurrentUser(user): CurrentUser,
     Path(id): Path<i64>,
 ) -> AppResult<StatusCode> {
-    // (id, user_id) で絞った DELETE 1 本。0 行なら他人のタスクか存在しない → 404。
     let db = state.db.get().await?;
+    delete_owned(&db, user.id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------------------------------------------------------------------------
+// DB の読み書き (HTTP ハンドラと server-rs-topcoat が共有する)
+// ---------------------------------------------------------------------------
+
+/// 自分のタスク一覧 (作成順。同時刻は id 順)。
+pub async fn list_for_user(db: &Db, user_id: i64) -> Result<Vec<SelectTasks>, DrizzleError> {
     let Schema { tasks, .. } = Schema::new();
+    db.select(())
+        .from(tasks)
+        .r#where(eq(tasks.user_id, user_id))
+        .order_by([asc(tasks.created_at), asc(tasks.id)])
+        .all()
+        .await
+}
+
+/// タスクを 1 件追加する。本文の検証 ([`validate_description`]) は呼び出し側で済ませておく
+/// (DB の CHECK も同じ範囲を守るが、違反は 500 になる)。
+pub async fn insert_task(db: &Db, user_id: i64, description: String) -> AppResult<SelectTasks> {
+    let Schema { tasks, .. } = Schema::new();
+    // done / created_at は DB の DEFAULT が入り、RETURNING で戻ってくる。
+    let task: SelectTasks = db
+        .insert(tasks)
+        .value(InsertTasks::new(user_id, description))
+        .returning(tasks_returning(tasks))
+        .get()
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("INSERT .. RETURNING returned no row"))?;
+    Ok(task)
+}
+
+/// 自分のタスクを部分更新する。他人のタスク・存在しないタスクは [`AppError::NotFound`]。
+/// 本文の検証は呼び出し側で済ませておく。
+pub async fn update_owned(
+    db: &Db,
+    user_id: i64,
+    id: i64,
+    patch: TaskPatch,
+) -> AppResult<SelectTasks> {
+    let Schema { tasks, .. } = Schema::new();
+    // UpdateTasks は「1 列以上 set した」ことを型で持つ (空の SET は書けない)。
+    // 何も来なければ UPDATE を出さずに現在の行を返す。
+    let set = match (patch.description, patch.done) {
+        (None, None) => return owned_task(db, user_id, id).await,
+        (Some(d), None) => UpdateTasks::default().with_description(d),
+        (None, Some(done)) => UpdateTasks::default().with_done(done),
+        (Some(d), Some(done)) => UpdateTasks::default().with_description(d).with_done(done),
+    };
+    // (id, user_id) で絞った UPDATE .. RETURNING 1 本。0 行なら他人のタスクか存在しない → 404。
+    let task: Option<SelectTasks> = db
+        .update(tasks)
+        .set(set)
+        .r#where(and(eq(tasks.id, id), eq(tasks.user_id, user_id)))
+        .returning(tasks_returning(tasks))
+        .get()
+        .await?;
+    task.ok_or(AppError::NotFound)
+}
+
+/// 自分のタスクを削除する。他人のタスク・存在しないタスクは [`AppError::NotFound`]。
+pub async fn delete_owned(db: &Db, user_id: i64, id: i64) -> AppResult<()> {
+    let Schema { tasks, .. } = Schema::new();
+    // (id, user_id) で絞った DELETE 1 本。0 行なら他人のタスクか存在しない → 404。
     let deleted = db
         .delete(tasks)
-        .r#where(and(eq(tasks.id, id), eq(tasks.user_id, user.id)))
+        .r#where(and(eq(tasks.id, id), eq(tasks.user_id, user_id)))
         .execute()
         .await?;
     if deleted == 0 {
         return Err(AppError::NotFound);
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 /// 自分のタスクだけを引く。他人のタスクは「存在しない」と同じ扱い (404) にする。
-async fn owned_task(db: &Db, user_id: i64, id: i64) -> AppResult<SelectTasks> {
+pub async fn owned_task(db: &Db, user_id: i64, id: i64) -> AppResult<SelectTasks> {
     let Schema { tasks, .. } = Schema::new();
     let task: Option<SelectTasks> = db
         .select(())
