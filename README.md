@@ -32,7 +32,7 @@ pnpm workspace で分割しています。
 | [`database/`](./database) | drizzle スキーマ + DB クライアント + migrate / seed |
 | [`honox/`](./honox) | 実験用（現在未使用） |
 
-**主な依存**: Node.js 22 / pnpm 10 / Next.js 16（Turbopack）/ React 19 / TypeScript 6 /
+**主な依存**: Node.js 22 / pnpm 12 / Next.js 16（Turbopack）/ React 19 / TypeScript 6 /
 Hono 4 / drizzle-orm / better-auth / MySQL 8.4
 
 ## 動かす
