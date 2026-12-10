@@ -1,6 +1,6 @@
 //! スキーマの正典。
 //!
-//! ここを変えたら `drizzle generate --name <name>` (`pnpm rsd:generate <name>`) で
+//! ここを変えたら `drizzle generate --name <name>` (`pnpm rsd:generate --name <name>`) で
 //! `drizzle/<timestamp>_<name>/{migration.sql,snapshot.json}` を生成し、目視してコミットする。
 //! CLI はこのファイルを **構文として読む** (コンパイルも DB 接続もしない)。
 //! そのため属性の値はリテラルで書く (定数や式を渡すと CLI 側に伝わらない)。

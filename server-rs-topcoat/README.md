@@ -10,23 +10,26 @@ API への 1 ホップを無くし、HTML・認証・DB を 1 バイナリで返
 | 役割 | 採用 | 補足 |
 |---|---|---|
 | HTML / ルーティング | topcoat `=0.12.1`（`router` `view` `serve` `tower` `runtime` `asset`） | 既定 feature は切って必要分だけ選ぶ |
-| モデル・認証・セッション | **server-rs を path 依存で再利用** | `models` / `auth::Backend` / `ToastySessionStore` / `Config` をそのまま使う |
-| DB | server-rs と同じ Postgres・同じスキーマ | マイグレーションは server-rs の同梱分。`server-rs-topcoat migrate` で適用して終了する（サーバ起動時には適用しない） |
+| スキーマ・認証・セッション・DB アクセス | **[server-rs-drizzle](../server-rs-drizzle) を path 依存で再利用** | `auth::Backend` / `DrizzleSessionStore` / `tasks` の読み書き / `Config` をそのまま使う |
+| DB | Postgres（drizzle-rs のスキーマ） | マイグレーションは server-rs-drizzle の `drizzle/` を同梱したもの。`server-rs-topcoat migrate` で適用して終了する（サーバ起動時には適用しない） |
 | CSS | Tailwind v4（Next.js 版と同じ 4.3.3・同じクラス） | 生成物 `assets/tailwind.css` をコミットする。ビルドに Tailwind は要らない |
 
-server-rs 側には挙動を変えない公開だけを足した（`app::auth_layer` の切り出し、
-`tasks::{DESCRIPTION_MAX, validate_description, list_for_user, owned_task}` の公開）。
-`server-rs openapi` の出力は変わらない。
+Topcoat 版は Toasty 版の [server-rs](../server-rs) から DB 層を載せ替えた。server-rs は main に残るが、
+Topcoat 版はもう依存しない。server-rs-drizzle 側には、HTTP の外形を変えない公開だけを足した
+（`app::auth_layer` の切り出し、`tasks::{validate_description, list_for_user, insert_task,
+update_owned, delete_owned, owned_task}` の公開、`migrate()`）。OpenAPI の出力は変わらない。
 
-### server-rs との継ぎ目
+### server-rs-drizzle との継ぎ目
 
-- **セッション・認証の層**: server-rs の `auth_layer`（tower-sessions + axum-login）を
+- **セッション・認証の層**: server-rs-drizzle の `auth_layer`（tower-sessions + axum-login）を
   `topcoat::router::tower::TowerLayer` で包んで最も外側に置く。cookie の名前・属性
-  （`__Host-` 接頭辞・`SameSite=Lax`・`HttpOnly`・30 日の非活動期限）は server-rs と同一。
-- **OAuth / dev-login**: server-rs の axum ルータ（`auth::browser_router`）を
+  （`__Host-` 接頭辞・`SameSite=Lax`・`HttpOnly`・30 日の非活動期限）は server-rs-drizzle と同一。
+- **OAuth / dev-login**: server-rs-drizzle の axum ルータ（`auth::browser_router`）を
   `TowerRoute::any("/api/auth/{*rest}", ...)` で載せる。
-- **ハンドラからの読み出し**: `AuthSession` は `request::extensions(cx)`、Toasty の `Db` は
-  `RouterBuilder::with(db)` で登録して `context::<toasty::Db>(cx)` で読む。
+- **ハンドラからの読み出し**: `AuthSession` は `request::extensions(cx)`、接続プール（`db::Pool`）は
+  `RouterBuilder::with(db)` で登録して `context::<Pool>(cx)` から 1 接続を借りる。
+- **タスクの読み書き**: 所有者での絞り込みを含めて `server_rs_drizzle::tasks` の関数を呼ぶ
+  （Topcoat 側に SQL は書かない）。他人のタスク・存在しないタスクは 404。
 - ⚠ tower-sessions は内側が `Err` を返すとセッションの保存と Set-Cookie を飛ばす。
   Topcoat はリダイレクトも `Err` で返すことがあるので、`#[layer("/")]` で `Err` を応答に
   変換してから tower 層に返している（`render_errors`）。
@@ -68,10 +71,14 @@ Node / npm は使わない。`src/` のクラスを変えたら実行し、生�
 ## コマンド（リポジトリルートで）
 
 ```sh
-pnpm dev:rst          # postgres + server-rs + server-rs-topcoat（http://localhost:3200）
-pnpm rs:migrate       # スキーマは server-rs のマイグレーションで作る
+pnpm dev:rst          # postgres-drizzle + server-rs-topcoat（http://localhost:3200）
+pnpm rsd:migrate      # 起動中のコンテナで `server-rs-topcoat migrate`（server-rs-drizzle の同梱マイグレーション）
+pnpm rsd:test         # 起動中のコンテナで DB テスト（compose の Postgres に使い捨ての database を作る）
 pnpm dev:rst:down
 ```
+
+- Postgres は Toasty 版（`pnpm dev:rs` の `postgres`）とは別のインスタンス・volume（`postgres-drizzle`）。
+  テーブル名が同じなので、同じ DB には向けない。
 
 - 本番イメージ（`Dockerfile.prod`）では、同じイメージを使い捨てで `migrate` 引数付きで起動して適用する
   （ENTRYPOINT が実行ファイルなので、`docker run --rm ... <image> migrate`）。
@@ -85,9 +92,15 @@ pnpm dev:rst:down
 
 ```sh
 cd server-rs-topcoat
-cargo test            # 外部 DB 不要（Toasty の SQLite をメモリ上に作り、ルータ全体を通す）
+TEST_DATABASE_URL=<管理権限の接続 URL> cargo test   # 実 Postgres でルータ全体を通す
 cargo clippy --all-targets
+cargo clippy --all-targets --features dev-tools
 ```
+
+- テストは `TEST_DATABASE_URL`（CREATE DATABASE できるロールの接続 URL）が要る。**無ければ skip せず失敗する。**
+  テストごとに使い捨ての database（`sekirei_test_*`）を作ってマイグレーションを流し、終わったら
+  `DROP DATABASE .. WITH (FORCE)` で消す（ベストエフォート。仕組みは server-rs-drizzle の `testing`）。
+- compose の dev スタックが上がっていれば `pnpm rsd:test` がその Postgres に向けて流す。
 
 ## Topcoat で踏んだこと（0.12.1）
 

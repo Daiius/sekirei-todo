@@ -1,9 +1,12 @@
-# server-rs-drizzle（実験）
+# server-rs-drizzle
 
 [`server-rs/`](../server-rs)（Axum + **Toasty**）の DB 層を **drizzle-rs**（crates.io の `drizzle` 0.5.0。
-Drizzle ORM の Rust クローン）に差し替えた比較実験。HTTP の外から見たふるまい（ルート・ステータス・
-JSON 形状・cookie）は Toasty 版・[SeaORM 版](../server-rs-seaorm)と同じ。OpenAPI spec は
-`server-rs/openapi.json` と完全一致する（`tests/openapi.rs`）。
+Drizzle ORM の Rust クローン）に差し替えたもの。**[server-rs-topcoat](../server-rs-topcoat/) の土台**
+（スキーマ・マイグレーション・認証・セッションストア・タスクの読み書き）として lib で使い、単体ではデプロイしない。
+
+HTTP の外から見たふるまい（ルート・ステータス・JSON 形状・cookie）は Toasty 版と同じ。OpenAPI spec は
+`server-rs/openapi.json` と完全一致する（`tests/openapi.rs`）。比較に出てくる SeaORM 版（`server-rs-seaorm/`）は
+main には無く、`experiment/server-rs-drizzle` ブランチにある。
 
 ## 構成
 
@@ -32,23 +35,40 @@ scripts/drizzle.sh generate --name <name> # src/schema.rs の変更から drizzl
 scripts/drizzle.sh status                 # ローカルのマイグレーション一覧（DB 不要）
 cargo run -- migrate                      # drizzle/ の未適用分を適用（冪等）
 cargo run --features dev-tools            # serve（既定）。/api/auth/dev-login が有効
-cargo test                                # DB 不要の単体テスト + OpenAPI 一致 + スナップショットのずれ検出
-cargo clippy --all-targets --features dev-tools
+TEST_DATABASE_URL=<管理権限の接続 URL> cargo test   # 単体テスト + OpenAPI 一致 + スナップショットのずれ検出 + DB テスト
+cargo clippy --all-targets --features dev-tools,test-support
 ```
 
-compose ではリポジトリルートで（Toasty 版の上に重ねる）:
+compose ではリポジトリルートで（Topcoat 版の dev スタック。→ [server-rs-topcoat](../server-rs-topcoat/README.md)）:
 
 ```sh
-pnpm dev:rsd                              # = docker compose -f compose.yml -f compose.rs.yml -f compose.rs-drizzle.yml up --build --watch
-pnpm rsd:migrate                          # = ... exec server-rs-drizzle cargo run -q --features dev-tools -- migrate
-pnpm rsd:generate <name>                  # = server-rs-drizzle/scripts/drizzle.sh generate --name <name>（ホストで実行）
+pnpm dev:rst                              # postgres-drizzle + server-rs-topcoat
+pnpm rsd:migrate                          # = ... exec server-rs-topcoat cargo run -q --features dev-tools -- migrate
+pnpm rsd:generate --name <name>           # = server-rs-drizzle/scripts/drizzle.sh generate（ホストで実行・DB 不要）
+pnpm rsd:test                             # 起動中のコンテナで server-rs-topcoat と server-rs-drizzle の cargo test
 ```
 
 - ⚠ **migrate は `exec`（起動中のコンテナ）で流す。`run --rm` は使わない。** dev イメージはソースを
   ビルド時に `COPY` し、以後の編集は watch が起動中のコンテナにだけ同期する。`run --rm` は古いソースで
   ビルドされ、新しいマイグレーション（`include_migrations!` で同梱）が無いまま正常終了する。
-- Postgres は他の実装と**別インスタンス**（`postgres-drizzle`）。テーブル名が同じなので同じ DB には向けない。
+- Postgres は Toasty 版と**別インスタンス**（`postgres-drizzle`）。テーブル名が同じなので同じ DB には向けない。
 - env は Toasty 版と同じ（`.env.postgres` / `.env.server-ts` の `GITHUB_CLIENT_*`）。
+
+### DB を使うテスト
+
+- `TEST_DATABASE_URL` に **CREATE DATABASE できるロール**の接続 URL を渡す。**無ければ skip せず失敗する**
+  （DB を使うテストが黙って通らないように）。DB に触らないテストは env 無しでも通るが、`cargo test` 全体は落ちる。
+- テストごとに使い捨ての database（`sekirei_test_<pid>_<連番>_<乱数>`）を作り、`drizzle/` のマイグレーションを
+  流してから走る。終わったら（panic しても）`DROP DATABASE .. WITH (FORCE)` で消す（ベストエフォート。失敗は警告だけ）。
+- 仕組みは `src/testing.rs`（`TestDb`）。`test-support` feature で公開し、server-rs-topcoat の dev-dependencies が使う
+  （本番のビルドには入らない）。
+
+### マイグレーションが作るもの
+
+- テーブル・index・sequence は接続先の既定スキーマ（`search_path`。通常 `public`）に作る（SQL はスキーマ名を書かない）。
+- 適用履歴は **`drizzle` スキーマ**の `__drizzle_migrations`（無ければ `CREATE SCHEMA` する）。
+- そのため適用するロールには、database への `CREATE`（スキーマ作成）と `public` への `CREATE` が要る
+  （Postgres 15 以降、`public` への `CREATE` は既定で database の所有者にしか無い）。
 
 ## マイグレーション（スキーマが正典・drizzle-kit 形式）
 
@@ -88,7 +108,7 @@ pnpm rsd:generate <name>                  # = server-rs-drizzle/scripts/drizzle.
 ### `tasks.due_at` を足した試行
 
 `pub due_at: Option<OffsetDateTime>` を足して `generate --name add_due_at` →
-`ALTER TABLE "tasks" ADD COLUMN "due_at" TIMESTAMPTZ;` の 1 行。SeaORM 版に合わせて残している（API には出さない）。
+`ALTER TABLE "tasks" ADD COLUMN "due_at" TIMESTAMPTZ;` の 1 行。差分生成の試行例として残している（API にも画面にも出さない）。
 
 ### 破壊的な変更（一時的に作った差分。コミットしていない）
 

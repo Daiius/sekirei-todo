@@ -66,17 +66,20 @@ Next.js も API への 1 ホップも挟まない。
 ```
 [Browser] ── HTTPS ──► [server-rs-topcoat]   https://<topcoat-domain>
                         ・/ , /tasks       → Topcoat SSR（一覧の部分更新は shard / procedure）
-                        ・/api/auth/*      → server-rs の GitHub OAuth（axum-login + tower-sessions）
+                        ・/api/auth/*      → server-rs-drizzle の GitHub OAuth（axum-login + tower-sessions）
                                   │
                                   ▼
-                        [Postgres]（スキーマは Toasty のモデルから生成した server-rs のマイグレーション）
+                        [Postgres]（スキーマは server-rs-drizzle の drizzle-rs のマイグレーション）
 ```
 
 - **Next.js / server-ts / MySQL のどれとも共有しない。** DB は Postgres で、`tasks.userId` が
   GitHub の numeric id を持つ旧スキーマ（[03](./03-data-model.md)）とは別物である。
 - **GitHub OAuth App も別に持つ。** callback は `https://<topcoat-domain>/api/auth/callback/github`。
-- モデル・認証・セッションストア・マイグレーションは `server-rs` をそのまま使う（コピーしない）。
-  マイグレーションはサーバ起動時には適用せず、`server-rs-topcoat migrate` を明示的に走らせる。
+- スキーマ・認証・セッションストア・タスクの読み書き・マイグレーションは `server-rs-drizzle`
+  （Axum + drizzle-rs）をそのまま使う（コピーしない）。マイグレーションはサーバ起動時には適用せず、
+  `server-rs-topcoat migrate` を明示的に走らせる（[03](./03-data-model.md) §Topcoat 版）。
+- Toasty 版の `server-rs` は main に残っているが、Topcoat 版はもう依存しない。両者はテーブル名が同じなので、
+  同じ Postgres の database に向けない。
 - 単一オリジンの原則はここでも同じで、ブラウザが踏むオリジンは `<topcoat-domain>` の 1 つだけである。
 - Next.js を server-rs に向ける実装（OpenAPI から生成した型で叩く）は main には無く、
   `experiment/server-rs` ブランチにある。
@@ -132,8 +135,9 @@ pnpm workspace で 4 つに分けている。
 
 | クレート | 役割 | 依存 |
 |---|---|---|
-| [`server-rs/`](../server-rs) | Axum + Toasty + axum-login。モデル・GitHub OAuth・セッションストア・Postgres のマイグレーション | - |
-| [`server-rs-topcoat/`](../server-rs-topcoat) | Topcoat 版の本体（下記 §Topcoat 版） | `server-rs`（path 依存） |
+| [`server-rs/`](../server-rs) | Axum + Toasty + axum-login。モデル・GitHub OAuth・セッションストア・Postgres のマイグレーション。単体ではデプロイしない | - |
+| [`server-rs-drizzle/`](../server-rs-drizzle) | `server-rs` の DB 層を drizzle-rs に差し替えたもの。Topcoat 版のスキーマ・認証・セッションストア・マイグレーション | - |
+| [`server-rs-topcoat/`](../server-rs-topcoat) | Topcoat 版の本体（上記 §Topcoat 版） | `server-rs-drizzle`（path 依存） |
 
 ### バージョンの共通化
 

@@ -42,7 +42,6 @@ pub fn session_cookie_name(config: &Config) -> &'static str {
 }
 
 /// セッション (tower-sessions) と認証 (axum-login) の層。cookie の属性はここで決まる。
-/// server-rs-topcoat も同じ層を tower 経由で使う (cookie の振る舞いを 1 箇所に保つ)。
 pub fn auth_layer(
     db: toasty::Db,
     config: &Config,
