@@ -1,0 +1,10 @@
+# drizzle-rs の CLI 設定。`drizzle generate` が読む (DB には接続しない)。
+# 適用は CLI ではなくアプリの `migrate` サブコマンド (src/db.rs の db.migrate) で行う。
+dialect = "postgresql"
+driver = "tokio-postgres"
+schema = "src/schema.rs"
+out = "./drizzle"
+
+# generate は接続先を使わない。`drizzle migrate` / `push` / `introspect` を手で使うときだけ要る。
+[dbCredentials]
+url = { env = "DATABASE_URL" }

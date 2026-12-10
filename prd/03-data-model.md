@@ -1,6 +1,7 @@
 # 03. データモデルとマイグレーション
 
-本章は DB スキーマとマイグレーションの方式を定める。
+本章は DB スキーマとマイグレーションの方式を定める。Topcoat 版の Postgres は末尾の
+§Topcoat 版（Postgres）にまとめる。
 識別子の意味論は [02](./02-auth.md)、適用の運用は [04](./04-dev-environment.md) /
 [05](./05-deploy.md)。
 
@@ -181,3 +182,19 @@ drizzle-kit のバージョンが不意に上がると生成される `migration
 
 **適用済みとして記録だけ入れる（ベースライン化する）**、というのが方針である。
 手順とスクリプトは**リポジトリに置かない**（[05](./05-deploy.md) / [README.md](./README.md) §秘匿方針）。
+
+## Topcoat 版（Postgres）
+
+Topcoat 版（[01](./01-architecture.md) §Topcoat 版）は上記の MySQL とは**別の Postgres** を使い、
+データも共有しない。スキーマの正典は `server-rs-drizzle/src/schema.rs`（drizzle-rs）で、
+テーブルは `users` / `accounts` / `sessions` / `tasks` の 4 つ。
+
+- `tasks.user_id` は **`users.id`（自前の連番）への FK** である。上記の `Tasks.userId`
+  （GitHub numeric id を文字列で持つ）とは意味が違う。GitHub の id は `accounts.provider_account_id` が持つ。
+- FK（`ON DELETE CASCADE`）・CHECK（`description` は 1〜512 文字）・一意 index はすべてスキーマの
+  宣言から生成する。手書き SQL は無い。
+- 方式は上記と同じく**生成と適用を分ける**: `pnpm rsd:generate --name <name>`（drizzle-rs の CLI。DB に接続しない）
+  が `server-rs-drizzle/drizzle/<timestamp>_<name>/` に `migration.sql` と `snapshot.json` を書き、目視して commit する。
+  適用は `server-rs-topcoat migrate`（SQL は実行ファイルに同梱）。
+- 適用履歴は `drizzle` スキーマの `__drizzle_migrations`。テーブルは接続先の既定スキーマ（通常 `public`）に作る。
+- 詳細と落とし穴は [`server-rs-drizzle/README.md`](../server-rs-drizzle/README.md)。

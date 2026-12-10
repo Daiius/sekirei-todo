@@ -7,9 +7,9 @@ FROM rust:1-slim-trixie
 RUN cargo install topcoat-cli --version 0.12.1 --locked
 
 ENV CARGO_TARGET_DIR=/cargo-target
-# server-rs-topcoat は ../server-rs を path 依存で使う。Toasty のフォークは cargo が GitHub から取得する。
+# server-rs-topcoat は ../server-rs-drizzle を path 依存で使う (マイグレーションもそちらに同梱される)。
 WORKDIR /workspace
-COPY server-rs ./server-rs
+COPY server-rs-drizzle ./server-rs-drizzle
 COPY server-rs-topcoat ./server-rs-topcoat
 WORKDIR /workspace/server-rs-topcoat
 

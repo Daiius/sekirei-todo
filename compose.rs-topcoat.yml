@@ -1,11 +1,34 @@
-# compose.rs.yml の上に重ねて、Topcoat だけで描く版 (server-rs-topcoat) を足す差分。
+# Topcoat だけで描く版 (server-rs-topcoat) と、その Postgres を足す差分。compose.yml に重ねる:
 #
-#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch
-#   (= pnpm dev:rst。起動するのは postgres / server-rs / server-rs-topcoat の 3 つ)
+#   docker compose -f compose.yml -f compose.rs-topcoat.yml up --build --watch
+#   (= pnpm dev:rst。起動するのは postgres-drizzle / server-rs-topcoat の 2 つ)
 #
-# DB は server-rs と同じ postgres を使う (スキーマも同じ)。マイグレーションは server-rs の同梱分で、
-# dev では `pnpm rs:migrate` で適用する (`server-rs-topcoat migrate` でも同じものが適用される)。
+# base の database / server-ts / nextjs は profile "ts" に退避して起動しない。
+# DB 層は server-rs-drizzle (path 依存)。スキーマは server-rs-drizzle/drizzle/ のマイグレーションで作り、
+# dev では `pnpm rsd:migrate` (= 起動中のコンテナで `server-rs-topcoat migrate`) で適用する。
+# Postgres は Toasty 版 (compose.rs.yml の postgres) とテーブル名が同じなので、インスタンスと volume を分ける。
 services:
+  database:
+    profiles: ["ts"]
+  server-ts:
+    profiles: ["ts"]
+  nextjs:
+    profiles: ["ts"]
+
+  postgres-drizzle:
+    image: postgres:18-alpine
+    container_name: sekirei-todo-postgres-drizzle
+    env_file:
+      - .env.postgres
+    # ホストには公開しない。触るときは `docker compose -f compose.yml -f compose.rs-topcoat.yml exec postgres-drizzle psql -U "$POSTGRES_USER"`。
+    volumes:
+      - pg-drizzle-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   server-rs-topcoat:
     build:
       context: .
@@ -15,21 +38,20 @@ services:
       - .env.postgres
       - .env.server-ts   # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET だけを使う
     environment:
-      DB_HOST: postgres
+      DB_HOST: postgres-drizzle
       # ブラウザから見えるオリジン。OAuth の redirect_uri と cookie の Secure 判定に使う。
       PUBLIC_ORIGIN: '${TOPCOAT_PUBLIC_ORIGIN:-http://localhost:3200}'
-      RUST_LOG: 'info,server_rs_topcoat=debug,server_rs=debug,toasty=warn'
+      RUST_LOG: 'info,server_rs_topcoat=debug,server_rs_drizzle=debug,drizzle=warn'
     # Next.js を通さず、このサービスが直接ブラウザに HTML を返す。
     ports:
       # 既定は 127.0.0.1 だけ (dev-tools の dev-login を LAN に出さない)。外から使うなら TOPCOAT_BIND で明示する。
       - '${TOPCOAT_BIND:-127.0.0.1:3200}:4000'
     volumes:
       - cargo-registry:/usr/local/cargo/registry
-      - cargo-git:/usr/local/cargo/git
       # 他の実装とは別の target (同時にビルドしてもロックを取り合わない)。
       - cargo-target-topcoat:/cargo-target
     depends_on:
-      postgres:
+      postgres-drizzle:
         condition: service_healthy
     develop:
       watch:
@@ -38,12 +60,16 @@ services:
           target: /workspace/server-rs-topcoat
           ignore:
             - target/
-        # path 依存の server-rs (モデル・認証・セッションストア) の変更も拾う。
+            - .tools/
+        # path 依存の server-rs-drizzle (スキーマ・認証・セッションストア・マイグレーション) の変更も拾う。
         - action: sync+restart
-          path: ./server-rs
-          target: /workspace/server-rs
+          path: ./server-rs-drizzle
+          target: /workspace/server-rs-drizzle
           ignore:
             - target/
+            - .tools/
 
 volumes:
+  pg-drizzle-data:
+  cargo-registry:
   cargo-target-topcoat:

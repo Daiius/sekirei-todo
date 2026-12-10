@@ -1,11 +1,12 @@
-# server-rs (Axum + Toasty) + Postgres を足す差分。単体では使わず compose.rs-topcoat.yml と重ねる:
+# server-rs (Axum + Toasty) + Postgres を足す差分。compose.yml に重ねる:
 #
-#   docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch
+#   docker compose -f compose.yml -f compose.rs.yml up --build --watch   (= pnpm dev:rs)
 #
 # base の database / server-ts / nextjs は profile "ts" に退避して起動しない
 # (main の nextjs は server-ts 向けのまま。nextjs を server-rs に向ける変更は experiment/server-rs にある)。
 # ここで起動するのは postgres と server-rs だけ。server-rs はマイグレーションの適用 (`pnpm rs:migrate`)
 # と生成 (`pnpm rs:generate`) に使い、ホストには公開しない。
+# ⚠ Topcoat 版 (compose.rs-topcoat.yml) はもうこれを使わない (DB 層は server-rs-drizzle。Postgres も別インスタンス)。
 services:
   database:
     profiles: ["ts"]

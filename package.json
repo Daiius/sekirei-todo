@@ -20,9 +20,14 @@
     "db:migrate": "docker compose exec server-ts pnpm --filter database migrate",
     "db:seed": "docker compose exec server-ts pnpm --filter database seed",
     "dev:session": "docker compose exec server-ts pnpm --filter server-ts session",
-    "dev:rst": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml up --build --watch",
-    "dev:rst:down": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml down",
-    "rs:migrate": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml exec server-rs cargo run -q --features dev-tools -- migrate",
-    "rs:generate": "docker compose -f compose.yml -f compose.rs.yml -f compose.rs-topcoat.yml run --rm --no-deps -v ./server-rs:/workspace/server-rs server-rs cargo run -q --features cli --bin toasty -- migrate generate --bin server-rs"
+    "dev:rst": "docker compose -f compose.yml -f compose.rs-topcoat.yml up --build --watch",
+    "dev:rst:down": "docker compose -f compose.yml -f compose.rs-topcoat.yml down",
+    "rsd:migrate": "docker compose -f compose.yml -f compose.rs-topcoat.yml exec server-rs-topcoat cargo run -q --features dev-tools -- migrate",
+    "rsd:generate": "server-rs-drizzle/scripts/drizzle.sh generate",
+    "rsd:test": "docker compose -f compose.yml -f compose.rs-topcoat.yml exec server-rs-topcoat sh -c 'export TEST_DATABASE_URL=\"postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@$DB_HOST:5432/$POSTGRES_DB?sslmode=disable\" && cargo test && cd ../server-rs-drizzle && cargo test'",
+    "dev:rs": "docker compose -f compose.yml -f compose.rs.yml up --build --watch",
+    "dev:rs:down": "docker compose -f compose.yml -f compose.rs.yml down",
+    "rs:migrate": "docker compose -f compose.yml -f compose.rs.yml exec server-rs cargo run -q --features dev-tools -- migrate",
+    "rs:generate": "docker compose -f compose.yml -f compose.rs.yml run --rm --no-deps -v ./server-rs:/workspace/server-rs server-rs cargo run -q --features cli --bin toasty -- migrate generate --bin server-rs"
   }
 }

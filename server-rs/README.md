@@ -1,8 +1,8 @@
 # server-rs
 
 server-ts（Hono + better-auth + MySQL）を **Axum + Toasty + axum-login + Postgres** で書き直した API。
-main では **[server-rs-topcoat](../server-rs-topcoat/) の土台**（モデル・認証・セッションストア・
-マイグレーション）として使い、単体ではデプロイしない。
+main に残しているが、単体ではデプロイしない。[server-rs-topcoat](../server-rs-topcoat/) の土台は
+DB 層を drizzle-rs にした [server-rs-drizzle](../server-rs-drizzle/) に移り、Topcoat 版はもうこれに依存しない。
 
 ⚠ Next.js を server-rs に向ける変更（OpenAPI から生成した型で `openapi-fetch` で叩く）は
 main には無く、`experiment/server-rs` ブランチにある。main の `nextjs/` は server-ts 向けのまま。
@@ -29,8 +29,8 @@ main には無く、`experiment/server-rs` ブランチにある。main の `nex
 ## コマンド（リポジトリルートで）
 
 ```sh
-pnpm dev:rst           # postgres + server-rs + server-rs-topcoat（MySQL / server-ts / nextjs は起動しない）
-pnpm rs:migrate        # 同梱マイグレーションを適用（本番と同じ経路・冪等。pnpm dev:rst が上がっている必要がある）
+pnpm dev:rs            # postgres + server-rs（MySQL / server-ts / nextjs は起動しない。ホストには公開しない）
+pnpm rs:migrate        # 同梱マイグレーションを適用（冪等。pnpm dev:rs が上がっている必要がある）
 pnpm rs:generate --name <name>   # モデル変更から SQL を生成（DB には接続しない。`toasty migrate generate --bin server-rs`）
 ```
 
@@ -51,7 +51,7 @@ Toasty は crates.io 版ではなく、GitHub に置いたフォーク [Daiius/t
   `sekirei/fk` は 0.12.0 起点で FK だけを持つ（上流に単独で出せる形）。
 - 使う commit は **`Cargo.lock` が固定する**（ブランチが進んでも勝手には変わらない）。
   フォークを更新したら `cargo update -p toasty` で追随して `Cargo.lock` をコミットする
-  （同じ git ソースの toasty 系 crate はまとめて上がる）。`server-rs-topcoat/` も同じ手順で更新する。
+  （同じ git ソースの toasty 系 crate はまとめて上がる）。
 - dev コンテナも `Dockerfile.prod` も、ビルド時に cargo が GitHub から取得する（clone の置き場所は不要）。
   dev は取得物を `cargo-git` ボリュームに残す。
 

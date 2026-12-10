@@ -13,6 +13,9 @@ nextjs/.env.local
 server-ts/scripts
 # Rust のビルド成果物 (巨大)
 server-rs/target
+server-rs-drizzle/target
 server-rs-topcoat/target
 # Tailwind の standalone CLI (scripts/tailwind.sh が置く。ビルドには要らない)
 server-rs-topcoat/.tools
+# drizzle-rs の CLI (scripts/drizzle.sh が置く。マイグレーションの生成用で、ビルドには要らない)
+server-rs-drizzle/.tools
