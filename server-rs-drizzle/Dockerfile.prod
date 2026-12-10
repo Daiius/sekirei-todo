@@ -1,0 +1,16 @@
+# 本番用。⚠ メモリ 1GB の VPS ではビルドしない (rustc の消費が大きい)。手元でビルドして push する。
+# dev-tools feature は付けない = dev 用ログインは入らない。
+# マイグレーション (drizzle/) は include_migrations! でバイナリに同梱されるので、実行イメージには要らない。
+FROM rust:1-slim-trixie AS build
+WORKDIR /src
+COPY server-rs-drizzle ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked --bin server-rs-drizzle \
+ && cp target/release/server-rs-drizzle /server-rs-drizzle
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build /server-rs-drizzle /server-rs-drizzle
+EXPOSE 4000
+# 引数なし = serve。マイグレーションは使い捨てコンテナで `migrate` を渡す。
+ENTRYPOINT ["/server-rs-drizzle"]

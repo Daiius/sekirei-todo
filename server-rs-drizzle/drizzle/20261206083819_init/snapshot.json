@@ -1,0 +1,695 @@
+{
+  "ddl": [
+    {
+      "entityType": "tables",
+      "isRlsEnabled": false,
+      "name": "users",
+      "schema": "public"
+    },
+    {
+      "entityType": "tables",
+      "isRlsEnabled": false,
+      "name": "accounts",
+      "schema": "public"
+    },
+    {
+      "entityType": "tables",
+      "isRlsEnabled": false,
+      "name": "sessions",
+      "schema": "public"
+    },
+    {
+      "entityType": "tables",
+      "isRlsEnabled": false,
+      "name": "tasks",
+      "schema": "public"
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": {
+        "cache": null,
+        "cycle": null,
+        "increment": null,
+        "maxValue": null,
+        "minValue": null,
+        "name": "users_id_seq",
+        "startWith": null,
+        "type": "byDefault"
+      },
+      "name": "id",
+      "notNull": true,
+      "schema": "public",
+      "table": "users",
+      "type": "BIGINT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "notNull": true,
+      "schema": "public",
+      "table": "users",
+      "type": "TEXT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "image",
+      "notNull": false,
+      "schema": "public",
+      "table": "users",
+      "type": "TEXT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "auth_hash",
+      "notNull": true,
+      "schema": "public",
+      "table": "users",
+      "type": "VARCHAR(64)",
+      "typeSchema": null
+    },
+    {
+      "default": "now()",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "users",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "default": "now()",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "users",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": {
+        "cache": null,
+        "cycle": null,
+        "increment": null,
+        "maxValue": null,
+        "minValue": null,
+        "name": "accounts_id_seq",
+        "startWith": null,
+        "type": "byDefault"
+      },
+      "name": "id",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "BIGINT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "user_id",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "BIGINT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "provider",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "VARCHAR(32)",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "provider_account_id",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "VARCHAR(255)",
+      "typeSchema": null
+    },
+    {
+      "default": "now()",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "default": "now()",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "accounts",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "notNull": true,
+      "schema": "public",
+      "table": "sessions",
+      "type": "VARCHAR(64)",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "data",
+      "notNull": true,
+      "schema": "public",
+      "table": "sessions",
+      "type": "TEXT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "expires_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "sessions",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": {
+        "cache": null,
+        "cycle": null,
+        "increment": null,
+        "maxValue": null,
+        "minValue": null,
+        "name": "tasks_id_seq",
+        "startWith": null,
+        "type": "byDefault"
+      },
+      "name": "id",
+      "notNull": true,
+      "schema": "public",
+      "table": "tasks",
+      "type": "BIGINT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "user_id",
+      "notNull": true,
+      "schema": "public",
+      "table": "tasks",
+      "type": "BIGINT",
+      "typeSchema": null
+    },
+    {
+      "default": null,
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "description",
+      "notNull": true,
+      "schema": "public",
+      "table": "tasks",
+      "type": "TEXT",
+      "typeSchema": null
+    },
+    {
+      "default": "FALSE",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "done",
+      "notNull": true,
+      "schema": "public",
+      "table": "tasks",
+      "type": "BOOLEAN",
+      "typeSchema": null
+    },
+    {
+      "default": "now()",
+      "dimensions": 0,
+      "entityType": "columns",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "notNull": true,
+      "schema": "public",
+      "table": "tasks",
+      "type": "TIMESTAMPTZ",
+      "typeSchema": null
+    },
+    {
+      "columns": [
+        {
+          "asc": true,
+          "isExpression": false,
+          "nullsFirst": false,
+          "opclass": null,
+          "value": "user_id"
+        }
+      ],
+      "entityType": "indexes",
+      "isUnique": false,
+      "method": "btree",
+      "name": "accounts_user_id_idx",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "accounts",
+      "where": null,
+      "with": ""
+    },
+    {
+      "columns": [
+        {
+          "asc": true,
+          "isExpression": false,
+          "nullsFirst": false,
+          "opclass": null,
+          "value": "provider"
+        },
+        {
+          "asc": true,
+          "isExpression": false,
+          "nullsFirst": false,
+          "opclass": null,
+          "value": "provider_account_id"
+        }
+      ],
+      "entityType": "indexes",
+      "isUnique": true,
+      "method": "btree",
+      "name": "accounts_provider_account_key",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "accounts",
+      "where": null,
+      "with": ""
+    },
+    {
+      "columns": [
+        {
+          "asc": true,
+          "isExpression": false,
+          "nullsFirst": false,
+          "opclass": null,
+          "value": "expires_at"
+        }
+      ],
+      "entityType": "indexes",
+      "isUnique": false,
+      "method": "btree",
+      "name": "sessions_expires_at_idx",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "sessions",
+      "where": null,
+      "with": ""
+    },
+    {
+      "columns": [
+        {
+          "asc": true,
+          "isExpression": false,
+          "nullsFirst": false,
+          "opclass": null,
+          "value": "user_id"
+        }
+      ],
+      "entityType": "indexes",
+      "isUnique": false,
+      "method": "btree",
+      "name": "tasks_user_id_idx",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "tasks",
+      "where": null,
+      "with": ""
+    },
+    {
+      "columns": [
+        "user_id"
+      ],
+      "columnsTo": [
+        "id"
+      ],
+      "entityType": "fks",
+      "name": "accounts_user_id_fkey",
+      "nameExplicit": false,
+      "onDelete": "CASCADE",
+      "onUpdate": null,
+      "schema": "public",
+      "schemaTo": "public",
+      "table": "accounts",
+      "tableTo": "users"
+    },
+    {
+      "columns": [
+        "user_id"
+      ],
+      "columnsTo": [
+        "id"
+      ],
+      "entityType": "fks",
+      "name": "tasks_user_id_fkey",
+      "nameExplicit": false,
+      "onDelete": "CASCADE",
+      "onUpdate": null,
+      "schema": "public",
+      "schemaTo": "public",
+      "table": "tasks",
+      "tableTo": "users"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "entityType": "pks",
+      "name": "users_pkey",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "users"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "entityType": "pks",
+      "name": "accounts_pkey",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "accounts"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "entityType": "pks",
+      "name": "sessions_pkey",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "sessions"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "entityType": "pks",
+      "name": "tasks_pkey",
+      "nameExplicit": false,
+      "schema": "public",
+      "table": "tasks"
+    },
+    {
+      "entityType": "checks",
+      "name": "tasks_description_check",
+      "schema": "public",
+      "table": "tasks",
+      "value": "char_length(description) BETWEEN 1 AND 512"
+    }
+  ],
+  "dialect": "postgres",
+  "footprints": [
+    {
+      "reads": [
+        "n|sch|public"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "statementType": "create_table",
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|sch|public"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "sessions"
+      ],
+      "statementType": "create_table",
+      "writes": [
+        "s|tbl|public.sessions",
+        "n|tbl|public.sessions",
+        "e|tbl|public.sessions",
+        "n|rel|public.sessions",
+        "n|type|public.sessions",
+        "n|rel|public.sessions_pkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public",
+        "n|col|public.sessions.expires_at"
+      ],
+      "statementTarget": [
+        "index",
+        "public",
+        "sessions",
+        "sessions_expires_at_idx"
+      ],
+      "statementType": "create_index",
+      "writes": [
+        "s|idx|public.sessions_expires_at_idx",
+        "n|idx|public.sessions_expires_at_idx",
+        "e|idx|public.sessions_expires_at_idx",
+        "n|rel|public.sessions_expires_at_idx"
+      ]
+    },
+    {
+      "reads": [
+        "n|sch|public"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "accounts"
+      ],
+      "statementType": "create_table",
+      "writes": [
+        "s|tbl|public.accounts",
+        "n|tbl|public.accounts",
+        "e|tbl|public.accounts",
+        "n|rel|public.accounts",
+        "n|type|public.accounts",
+        "n|rel|public.accounts_pkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.accounts",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.accounts.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "accounts"
+      ],
+      "statementType": "create_fk",
+      "writes": [
+        "s|fk|public.accounts.accounts_user_id_fkey",
+        "n|fk|public.accounts.accounts_user_id_fkey",
+        "e|fk|public.accounts.accounts_user_id_fkey",
+        "n|con|public.accounts.accounts_user_id_fkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.accounts",
+        "n|sch|public",
+        "n|col|public.accounts.user_id"
+      ],
+      "statementTarget": [
+        "index",
+        "public",
+        "accounts",
+        "accounts_user_id_idx"
+      ],
+      "statementType": "create_index",
+      "writes": [
+        "s|idx|public.accounts_user_id_idx",
+        "n|idx|public.accounts_user_id_idx",
+        "e|idx|public.accounts_user_id_idx",
+        "n|rel|public.accounts_user_id_idx"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.accounts",
+        "n|sch|public",
+        "n|col|public.accounts.provider",
+        "n|col|public.accounts.provider_account_id"
+      ],
+      "statementTarget": [
+        "index",
+        "public",
+        "accounts",
+        "accounts_provider_account_key"
+      ],
+      "statementType": "create_index",
+      "writes": [
+        "s|idx|public.accounts_provider_account_key",
+        "n|idx|public.accounts_provider_account_key",
+        "e|idx|public.accounts_provider_account_key",
+        "n|rel|public.accounts_provider_account_key"
+      ]
+    },
+    {
+      "reads": [
+        "n|sch|public"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "tasks"
+      ],
+      "statementType": "create_table",
+      "writes": [
+        "s|tbl|public.tasks",
+        "n|tbl|public.tasks",
+        "e|tbl|public.tasks",
+        "n|rel|public.tasks",
+        "n|type|public.tasks",
+        "n|rel|public.tasks_pkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.tasks.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ],
+      "statementTarget": [
+        "table",
+        "public",
+        "tasks"
+      ],
+      "statementType": "create_fk",
+      "writes": [
+        "s|fk|public.tasks.tasks_user_id_fkey",
+        "n|fk|public.tasks.tasks_user_id_fkey",
+        "e|fk|public.tasks.tasks_user_id_fkey",
+        "n|con|public.tasks.tasks_user_id_fkey"
+      ]
+    },
+    {
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.tasks.user_id"
+      ],
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_user_id_idx"
+      ],
+      "statementType": "create_index",
+      "writes": [
+        "s|idx|public.tasks_user_id_idx",
+        "n|idx|public.tasks_user_id_idx",
+        "e|idx|public.tasks_user_id_idx",
+        "n|rel|public.tasks_user_id_idx"
+      ]
+    }
+  ],
+  "id": "c80a528b-2403-4e97-b835-7adbfd1588a2",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "type": "base",
+  "version": "10"
+}
