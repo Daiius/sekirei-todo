@@ -105,12 +105,15 @@ pnpm rsd:test                             # 起動中のコンテナで server-r
 | 表の `check`（名前なし） | 1 本なら `{table}_check`、2 本なら `{table}_check1` / `{table}_check2`（PG 自身は `_check` / `_check1`）。⚠ 本数で名前が変わる → 表の CHECK には `name` を付ける |
 | `#[PostgresIndex]`（名前なし） | struct 名の snake_case + `_idx` |
 
-### `tasks.due_at` を足した試行
+### 過去に試した差分生成（`tasks.due_at`）
 
-`pub due_at: Option<OffsetDateTime>` を足して `generate --name add_due_at` →
-`ALTER TABLE "tasks" ADD COLUMN "due_at" TIMESTAMPTZ;` の 1 行。差分生成の試行例として残している（API にも画面にも出さない）。
+実験中に `pub due_at: Option<OffsetDateTime>` を足して `generate --name add_due_at` を回し、
+`ALTER TABLE "tasks" ADD COLUMN "due_at" TIMESTAMPTZ;` の 1 行が出ることを確かめた。
+列は使わないので、Topcoat 版に載せる前に外し、マイグレーションは init 1 本に作り直した（いまのスキーマに `due_at` は無い）。
 
-### 破壊的な変更（一時的に作った差分。コミットしていない）
+### 破壊的な変更（実験中に一時的に作った差分。コミットしていない）
+
+下の `due_at` は上の試行で足していた列。
 
 | 変更 | 生成 SQL | 警告 |
 |---|---|---|
@@ -152,7 +155,7 @@ pnpm rsd:test                             # 起動中のコンテナで server-r
   組み合わせで部分更新するには `match` で分岐する（`src/tasks.rs` の `update_task`。Toasty 版と同じ 4 分岐）。
 - ⚠ **`.returning(())` は `RETURNING *` を出し、行を `SelectX` のフィールド順に位置で読む。**
   `ALTER TABLE .. ADD COLUMN` で足した列は DB では末尾に付くので、構造体の途中に足すと読む位置がずれる
-  （`due_at` を足した後の `POST /tasks` が `error deserializing column 5` の 500 になった）。型が同じ列どうしなら
+  （実験中に `due_at` を足した後の `POST /tasks` が `error deserializing column 5` の 500 になった）。型が同じ列どうしなら
   エラーにならず値が入れ替わる。`src/schema.rs` の `users_returning` / `tasks_returning` で列を明示して使う。
   明示した列は位置ごとの型がコンパイル時に照合されるが、同じ型（`id` と `user_id` など）の入れ替えは通るので、
   `schema::tests::returning_matches_select` が `select(())` の列リストと文字列で突き合わせる。
