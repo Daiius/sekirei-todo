@@ -1,6 +1,7 @@
-//! ルータ全体を通すテスト。外部 DB は使わず、Toasty の SQLite (メモリ上) にモデルから
-//! スキーマを作る (Postgres の CHECK 制約などは無いが、ここではアプリ側の検査を見る)。
-//! ログイン済みの状態は server-rs の dev-login (dev-dependencies で dev-tools を有効化) で作る。
+//! ルータ全体を通すテスト。実 Postgres を使う: `TEST_DATABASE_URL` (CREATE DATABASE できるロールの
+//! 接続 URL) が要り、無ければ失敗する。テストごとに使い捨ての database を作って server-rs-drizzle の
+//! マイグレーションを流し、終わったら消す (`server_rs_drizzle::testing::TestDb`)。
+//! ログイン済みの状態は server-rs-drizzle の dev-login (dev-dependencies で dev-tools を有効化) で作る。
 
 use topcoat::{
     asset::{AssetConfig, MANIFEST_VERSION, Manifest, ManifestEntry},
@@ -13,24 +14,11 @@ use topcoat::{
     },
 };
 
+use server_rs_drizzle::testing::TestDb;
+
 use super::*;
 
 const PUBLIC_ORIGIN: &str = "http://localhost:3200";
-
-async fn test_db() -> toasty::Db {
-    let mut builder = toasty::Db::builder();
-    builder.models(toasty::models!(
-        models::User,
-        models::Account,
-        models::Session,
-        models::Task
-    ));
-    // メモリ上の SQLite は接続ごとに別の DB になるので、プールを 1 本にする。
-    builder.max_pool_size(1);
-    let db = builder.connect("sqlite::memory:").await.unwrap();
-    db.push_schema().await.unwrap();
-    db
-}
 
 /// 実バンドルの代わりに、宣言したアセットを外部 URL に向けた設定。
 fn test_assets() -> AssetConfig {
@@ -54,11 +42,9 @@ fn test_assets() -> AssetConfig {
     )
 }
 
-async fn test_router() -> Router {
-    test_router_with_db().await.0
-}
-
-async fn test_router_with_db() -> (Router, toasty::Db) {
+/// ルータと、それが使う使い捨ての database。database は `TestDb` の drop で消えるので、
+/// テストの終わりまで束縛しておく (`let (router, _db) = ..`。`_` にすると即座に消える)。
+async fn test_router() -> (Router, TestDb) {
     let config = Config {
         database_url: String::new(),
         public_origin: PUBLIC_ORIGIN.into(),
@@ -66,8 +52,8 @@ async fn test_router_with_db() -> (Router, toasty::Db) {
         github_client_secret: "test".into(),
         port: 0,
     };
-    let db = test_db().await;
-    (router(db.clone(), &config, test_assets()).unwrap(), db)
+    let db = TestDb::new().await;
+    (router(db.pool.clone(), &config, test_assets()).unwrap(), db)
 }
 
 async fn send(router: &Router, request: Request) -> (Response, String) {
@@ -120,7 +106,7 @@ async fn login(router: &Router) -> String {
     assert!(response.status().is_redirection(), "{response:?}");
     assert_eq!(location(&response), "/tasks");
     let set_cookie = response.headers()[SET_COOKIE].to_str().unwrap();
-    // server-rs と同じ cookie (http なので `__Host-` 無し)。
+    // server-rs-drizzle と同じ cookie (http なので `__Host-` 無し)。
     assert!(set_cookie.starts_with("sekirei.sid="), "{set_cookie}");
     assert!(set_cookie.contains("HttpOnly"), "{set_cookie}");
     assert!(set_cookie.contains("SameSite=Lax"), "{set_cookie}");
@@ -151,7 +137,7 @@ fn task_ids(html: &str) -> Vec<i64> {
 
 #[tokio::test]
 async fn signed_out_home_links_to_github_and_loads_the_runtime() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let (response, html) = send(&router, get("/", None)).await;
     assert_eq!(response.status(), StatusCode::OK, "{html}");
     assert!(html.contains("Sign-in by Github"), "{html}");
@@ -170,7 +156,7 @@ async fn signed_out_home_links_to_github_and_loads_the_runtime() {
 
 #[tokio::test]
 async fn tasks_redirects_to_home_when_signed_out() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let (response, _) = send(&router, get("/tasks", None)).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(location(&response), "/");
@@ -191,7 +177,7 @@ async fn tasks_redirects_to_home_when_signed_out() {
 
 #[tokio::test]
 async fn signed_in_home_redirects_to_tasks() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
     // Next.js 版の proxy.ts と同じく、ログイン済みで `/` を開くと `/tasks` へ。
     let (response, _) = send(&router, get("/", Some(&cookie))).await;
@@ -207,7 +193,7 @@ async fn signed_in_home_redirects_to_tasks() {
 /// JS 無しの経路: フォーム POST → 303 → GET で追加・編集・削除が一巡する。
 #[tokio::test]
 async fn form_posts_add_edit_and_delete() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
 
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
@@ -256,7 +242,7 @@ async fn form_posts_add_edit_and_delete() {
 /// 512 文字 (日本語) は通り、513 文字は 422 で同じ画面に入力を残してエラーを出す。
 #[tokio::test]
 async fn description_length_is_counted_in_chars() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
 
     let ok = "あ".repeat(512);
@@ -296,7 +282,7 @@ async fn description_length_is_counted_in_chars() {
 /// JS ありの経路: procedure は検証エラーを文言で返し、成功は空文字列。
 #[tokio::test]
 async fn add_procedure_returns_the_validation_message() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
 
     let call = |body: String| post("/_rpc/tasks/add", "application/json", body, Some(&cookie));
@@ -338,7 +324,7 @@ async fn add_procedure_returns_the_validation_message() {
 
 #[tokio::test]
 async fn procedures_reject_signed_out_callers() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let (response, _) = send(
         &router,
         post(
@@ -355,20 +341,17 @@ async fn procedures_reject_signed_out_callers() {
 /// 他人のタスクは 404 で、触れない。
 #[tokio::test]
 async fn other_users_tasks_are_not_found() {
-    let (router, db) = test_router_with_db().await;
+    let (router, db) = test_router().await;
     let cookie = login(&router).await;
 
-    let other = server_rs::auth::upsert_user(&db, "github", "42", "Other".into(), None)
+    let mut conn = db.pool.get().await.unwrap();
+    let other =
+        server_rs_drizzle::auth::upsert_user(&mut conn, "github", "42", "Other".into(), None)
+            .await
+            .unwrap();
+    let task = tasks::insert_task(&conn, other.id, "theirs".into())
         .await
         .unwrap();
-    let mut conn = db.clone();
-    let task = toasty::create!(models::Task {
-        user_id: other.id,
-        description: "theirs".to_owned()
-    })
-    .exec(&mut conn)
-    .await
-    .unwrap();
 
     let (response, _) = send(
         &router,
@@ -389,14 +372,14 @@ async fn other_users_tasks_are_not_found() {
 
     let (_, html) = send(&router, get("/tasks", Some(&cookie))).await;
     assert!(!html.contains("theirs"), "{html}");
-    let still = models::Task::get_by_id(&mut conn, &task.id).await.unwrap();
+    let still = tasks::owned_task(&conn, other.id, task.id).await.unwrap();
     assert_eq!(still.description, "theirs");
 }
 
 /// 別オリジンからの状態変更は Topcoat の OriginPolicy が 403 で弾く (CSRF 対策)。
 #[tokio::test]
 async fn cross_site_posts_are_forbidden() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
     let request = Request::builder()
         .method("POST")
@@ -411,7 +394,7 @@ async fn cross_site_posts_are_forbidden() {
 
 #[tokio::test]
 async fn sign_out_clears_the_session() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
     let (response, _) = send(&router, form("/sign-out", "", &cookie)).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
@@ -426,7 +409,7 @@ async fn sign_out_clears_the_session() {
 /// shard の再描画 (ブラウザが signal の変化で送る POST) は一覧の HTML 片だけを返す。
 #[tokio::test]
 async fn shard_rerender_returns_only_the_board() {
-    let router = test_router().await;
+    let (router, _db) = test_router().await;
     let cookie = login(&router).await;
     send(&router, form("/tasks", "description=shard", &cookie)).await;
 

@@ -16,6 +16,8 @@ use crate::schema::Schema;
 /// 1 接続ぶんの drizzle ハンドル。
 pub type Db = Drizzle<Schema>;
 pub type Pool = managed::Pool<Manager>;
+/// プールから借りた 1 接続 (`Db` に deref する。drop でプールに返る)。
+pub type PooledDb = managed::Object<Manager>;
 pub type PoolError = managed::PoolError<tokio_postgres::Error>;
 
 #[derive(Debug)]
