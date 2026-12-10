@@ -16,3 +16,9 @@ catalog:
 # npm に公開されてから 3 日 (4320 分) 経っていないバージョンは選択しない。
 # 公開直後の不正パッケージ / 事故リリースを踏まないための猶予。
 minimumReleaseAge: 4320
+
+# install スクリプトを持つ依存の扱い。pnpm 11 からは、ここに無い依存がスクリプトを持つと install が失敗する。
+# esbuild はバイナリを optionalDependencies の @esbuild/<platform> から得るので、postinstall は走らせない
+# （pnpm 10 でも走っていなかった）。
+allowBuilds:
+  esbuild: false
