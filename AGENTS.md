@@ -232,6 +232,9 @@ cd server-rs-topcoat && TEST_DATABASE_URL=<管理権限の接続 URL> cargo test
   🔒 **env が無ければ skip せず失敗する。** dev スタックが上がっていれば `pnpm rsd:test` で compose の Postgres に向けて流せる。
 - clippy は `cargo clippy --all-targets` を feature 無しと `--features dev-tools` の両方で通す。
 
+- PR と main への push では [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) が上のチェックとビルドを回す
+  （compose の構文確認は含まない）。ジョブは `topcoat`（server-rs-drizzle / server-rs-topcoat）・`server-rs`・`node` の 3 つ。
+  ⚠ パスで絞り込まない（起動しない必須チェックはマージを止める）。ジョブ名は外から参照されるので、変えるときは参照側も直す。
 - ⚠ **`honox` は静的チェックの対象外**（未使用の実験用パッケージで、`tsc --noEmit` が通らない）。
   判定材料にしない。
 - **lint は設定していない**（`next lint` の廃止時に eslint 関連の dev deps を外したまま）。
