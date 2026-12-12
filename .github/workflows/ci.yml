@@ -1,0 +1,194 @@
+name: CI
+
+# PR と main への push で、本番の Topcoat 版（Rust）・Toasty 版（Rust）・pnpm workspace（Next.js 版）を別のジョブで確かめる。
+# - ⚠ トリガーにパスの絞り込みを付けない。必須チェックは、起動しないと「待ち」のままマージを止める。
+# - fork からの PR でも秘密を渡さない: トリガーは下の pull_request（base の権限で動く型は使わない）+ 読み取りだけの権限。
+# - イメージのビルド（cargo build --release・topcoat asset bundle・docker build）は回さない。build-push-topcoat.yml が main で行う。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 同一 ref の実行が重なったら古い方をキャンセル。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# checkout に要る読み取り権限だけにする（リポジトリの既定の権限に頼らない）。
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # 毎回まっさらな checkout からビルドするので、差分ビルドの中間物は要らない（キャッシュも小さくなる）。
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # 本番で動く 2 つのクレート: server-rs-topcoat と、その path 依存の server-rs-drizzle。
+  topcoat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # テストは実 Postgres を使い、テストごとに database を作って消す。イメージは compose.rs-topcoat.yml と同じ版。
+    services:
+      postgres:
+        image: postgres:18-alpine
+        # CI の使い捨てのコンテナなので、パスワードを置かずに trust で受ける（リポジトリに資格情報の文字列を置かない）。
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # 2 つのクレートは workspace ではなく lockfile も別だが、依存はほぼ同じなので target を共有してビルドを 1 回で済ませる。
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres?sslmode=disable
+
+    steps:
+      # 第三者の action はコミットの SHA で固定する。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # server-rs-topcoat/Cargo.toml の rust-version にそろえる。rust-toolchain.toml は無い。
+      - name: Install Rust (1.99)
+        run: |
+          rustup toolchain install 1.99 --profile minimal --component clippy,rustfmt
+          rustup default 1.99
+          rustc --version
+          cargo --version
+
+      # 依存のビルドが重いので、レジストリと target/ を Cargo.lock ごとに残す。
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-topcoat-${{ runner.os }}-1.99-${{ hashFiles('server-rs-drizzle/Cargo.lock', 'server-rs-topcoat/Cargo.lock') }}
+          restore-keys: |
+            cargo-topcoat-${{ runner.os }}-1.99-
+
+      - name: Format check (server-rs-drizzle)
+        working-directory: server-rs-drizzle
+        run: cargo fmt --check
+
+      - name: Format check (server-rs-topcoat)
+        working-directory: server-rs-topcoat
+        run: cargo fmt --check
+
+      # feature 無し（本番と同じ形）と dev-tools の両方で通す（AGENTS.md §静的チェック）。
+      - name: Clippy (server-rs-drizzle)
+        working-directory: server-rs-drizzle
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features dev-tools -- -D warnings
+
+      - name: Clippy (server-rs-topcoat)
+        working-directory: server-rs-topcoat
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features dev-tools -- -D warnings
+
+      - name: Test (server-rs-drizzle)
+        working-directory: server-rs-drizzle
+        run: cargo test --locked
+
+      # CSS は生成物をコミットしてあり、asset の bundle もしないので、Tailwind も topcoat の CLI も要らない。
+      - name: Test (server-rs-topcoat)
+        working-directory: server-rs-topcoat
+        run: cargo test --locked
+
+  # Toasty 版。デプロイはしないが main に残しているので、依存の更新で壊れないことだけを見る。
+  # cargo fmt --check は回さない（今の main で差分が出るため。整形してから足す）。
+  server-rs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server-rs
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (1.99)
+        run: |
+          rustup toolchain install 1.99 --profile minimal --component clippy
+          rustup default 1.99
+          rustc --version
+          cargo --version
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            server-rs/target
+          key: cargo-server-rs-${{ runner.os }}-1.99-${{ hashFiles('server-rs/Cargo.lock') }}
+          restore-keys: |
+            cargo-server-rs-${{ runner.os }}-1.99-
+
+      # cli は toasty のマイグレーション CLI（src/bin/toasty.rs）。この feature を付けないとビルドされない。
+      - name: Clippy
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features dev-tools,cli -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      # コミットしてある openapi.json が、ルートから作る spec と一致すること（DB には接続しない）。
+      - name: OpenAPI is up to date
+        run: cargo run -q --locked -- openapi | diff openapi.json -
+
+  # pnpm workspace（database・server-ts・nextjs）。lint とテストは無い。
+  # honox は未使用の実験用で tsc が通らないので、install だけ（AGENTS.md §静的チェック）。
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # 版は package.json の packageManager（pnpm@12.15.0）から読む（version を書くと食い違いで失敗する）。
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      # server-ts/Dockerfile.prod と同じ Node.js 22。
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # lockfile を固定して再現性を担保。
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # 先に build する。next build が、nextjs の型検査に要る next-env.d.ts と .next/types を作る。
+      - name: Build database and server-ts
+        run: |
+          pnpm --filter database build
+          pnpm --filter server-ts build
+
+      # API_URL は rewrites() の宛先として build 時に読まれる。ビルドは接続しないので、届かない仮の値でよい。
+      - name: Build nextjs
+        run: pnpm --filter ./nextjs build
+        env:
+          API_URL: http://127.0.0.1:4000
+
+      - name: Typecheck
+        run: |
+          pnpm --filter database exec tsc --noEmit
+          pnpm --filter server-ts exec tsc --noEmit
+          pnpm --filter ./nextjs exec tsc --noEmit
