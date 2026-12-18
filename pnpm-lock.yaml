@@ -186,6 +186,9 @@ catalogs:
       specifier: ^4.6.6
       version: 4.6.7
 
+overrides:
+  '@types/mssql>tedious': 20.4.1
+
 importers:
 
   .: {}
@@ -2591,8 +2594,8 @@ packages:
     resolution: {integrity: sha512-g7jC56o3MzLkE3lHkaFe2ZdOVFBahq5bsB60/M4NYUbocw/MCrS89IOEQUFr+ba6pb8ZHczZ/VqCyYeYq0xBAg==}
     engines: {node: '>=18'}
 
-  tedious@20.3.9:
-    resolution: {integrity: sha512-fiHhg1xcVWzUkJ6uIGFkN41xpC0J2B2W1/IaFSMt0StjEWyhcCUKp2wzXJRBtb0FZyB1HvbAx+n2Go3jf/aicg==}
+  tedious@20.4.1:
+    resolution: {integrity: sha512-6PwHbFQMu8Pxqyj8uF/LhteO6O1tT2g+WUs/XQPACVAzaxEpdtJWvpTPGNorljH0ye6wMbOuPaCaN8on4WjGaQ==}
     engines: {node: '>=22'}
 
   tinyglobby@0.2.17:
@@ -3637,7 +3640,7 @@ snapshots:
     dependencies:
       '@types/node': 26.6.6
       tarn: 3.1.2
-      tedious: 20.3.9
+      tedious: 20.4.1
     transitivePeerDependencies:
       - kerberos
       - supports-color
@@ -4671,7 +4674,7 @@ snapshots:
       - supports-color
     optional: true
 
-  tedious@20.3.9:
+  tedious@20.4.1:
     dependencies:
       '@azure/core-auth': 1.11.0
       '@azure/identity': 4.14.1
