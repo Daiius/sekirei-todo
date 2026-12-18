@@ -36,3 +36,9 @@ minimumReleaseAgeExclude:
   - '@next/swc-linux-x64-musl@16.5.2'
   - '@next/swc-win32-arm64-msvc@16.5.2'
   - '@next/swc-win32-x64-msvc@16.5.2'
+
+# Dependabot #61（GHSA-2mw9-3rwf-qwcg, tedious <= 20.4.0）のための一時的な上書き。
+# @types/mssql（drizzle-orm の optional peer）は tedious を '*' で引くので、修正版 20.4.1 に固定する。
+# @types/mssql 側で 20.4.1 以上に解決されるようになったら外す。
+overrides:
+  '@types/mssql>tedious': 20.4.1
