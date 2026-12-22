@@ -197,16 +197,16 @@ importers:
     dependencies:
       better-auth:
         specifier: ^1.7.7
-        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.24.2(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.27.0(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       drizzle-orm:
         specifier: 'catalog:'
-        version: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7)
+        version: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7)
       drizzle-zod:
         specifier: 'catalog:'
-        version: 0.8.3(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(zod@4.6.7)
+        version: 0.8.3(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(zod@4.6.7)
       mysql2:
-        specifier: ^3.24.2
-        version: 3.24.2(@types/node@26.4.0)
+        specifier: ^3.25.0
+        version: 3.27.0(@types/node@26.4.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -277,7 +277,7 @@ importers:
         version: 2.2.0(react@19.2.8)
       better-auth:
         specifier: ^1.7.7
-        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.24.2(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.27.0(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -332,7 +332,7 @@ importers:
         version: 0.9.0(hono@4.13.18)(zod@4.6.7)
       better-auth:
         specifier: ^1.7.7
-        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.24.2(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.27.0(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       database:
         specifier: workspace:*
         version: link:../database
@@ -2319,8 +2319,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lru.min@1.1.4:
-    resolution: {integrity: sha512-DqC6n3QQ77zdFpCMASA1a3Jlb64Hv2N2DciFGkO/4L9+q/IpIAuRlKOvCXabtRW6cQf8usbmM6BE/TOPysCdIA==}
+  lru.min@1.1.5:
+    resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
 
   magic-string@0.30.21:
@@ -2350,15 +2350,11 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  mysql2@3.24.2:
-    resolution: {integrity: sha512-l9kXeKGwd6VCbSjmpO/bLWb+YCYpbvE4whte8ec6InXebvCNyEEydyRCnRU+TSHNqRLJ8B+Tk1uWb+vMCJgJzA==}
+  mysql2@3.27.0:
+    resolution: {integrity: sha512-KpQtTHxL5zxnAgkxeTGxqD7IJozLIXleWLXw814ic07jY/+1N6r2CFjdvzdwGmN8hmKRbkFzWSPigEhpubliLw==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
-
-  named-placeholders@1.1.6:
-    resolution: {integrity: sha512-Tz09sEL2EEuv5fFowm419c1+a/jSMiBjI9gHxVLrVdbUkkNUUfjsVYs9pVZu5oCon/kmRh9TfLEObFtkVxmY0w==}
-    engines: {node: '>=8.0.0'}
 
   nanoid@3.3.18:
     resolution: {integrity: sha512-DTg4MJbGMWkfi6VZFdNt2/caMbQy4Ou+Op/hJQvGEWcnVfoA1QA+xzRKAzw9jD6+GVOOeYr/mIcuDSdug6F6+w==}
@@ -2553,8 +2549,8 @@ packages:
   sprintf-js@1.1.3:
     resolution: {integrity: sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA==}
 
-  sql-escaper@1.5.1:
-    resolution: {integrity: sha512-4toX5E1fQbBrpfXidaHnF0669nkAdETeIPTs2SUjxxD7RRIs9ICG4gtpmfc68JCEKehsdwLFqBu9VlQqZ1P1gg==}
+  sql-escaper@1.10.5:
+    resolution: {integrity: sha512-DotNgN3M23/3vqZnryYwphKRx5gzKLgc/9jVQ73ZaD3JkgTvqLJh2dc+pXH//EbLbvORU9ibedWFbKUN389EFg==}
     engines: {bun: '>=1.0.0', deno: '>=2.0.0', node: '>=12.0.0'}
 
   string_decoder@1.3.0:
@@ -2943,12 +2939,12 @@ snapshots:
       nanostores: 1.5.2
       zod: 4.6.7
 
-  '@better-auth/drizzle-adapter@1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))':
+  '@better-auth/drizzle-adapter@1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2)
       '@better-auth/utils': 0.5.1
     optionalDependencies:
-      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7)
+      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7)
 
   '@better-auth/kysely-adapter@1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(kysely@0.29.5)':
     dependencies:
@@ -3776,10 +3772,10 @@ snapshots:
 
   baseline-browser-mapping@2.11.20: {}
 
-  better-auth@1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.24.2(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  better-auth@1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.27.0(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
       '@better-auth/core': 1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2)
-      '@better-auth/drizzle-adapter': 1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))
+      '@better-auth/drizzle-adapter': 1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))
       '@better-auth/kysely-adapter': 1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)(kysely@0.29.5)
       '@better-auth/memory-adapter': 1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)
       '@better-auth/mongo-adapter': 1.7.24(@better-auth/core@1.7.24(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.5(zod@4.6.7))(jose@6.2.10)(kysely@0.29.5)(nanostores@1.5.2))(@better-auth/utils@0.5.1)
@@ -3797,8 +3793,8 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-kit: 1.0.0-rc.1
-      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7)
-      mysql2: 3.24.2(@types/node@26.4.0)
+      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7)
+      mysql2: 3.27.0(@types/node@26.4.0)
       next: 16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -3945,16 +3941,16 @@ snapshots:
       get-tsconfig: 4.14.0
       jiti: 2.6.1
 
-  drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7):
+  drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7):
     optionalDependencies:
       '@types/mssql': 9.1.8
       mssql: 11.0.1
-      mysql2: 3.24.2(@types/node@26.4.0)
+      mysql2: 3.27.0(@types/node@26.4.0)
       zod: 4.6.7
 
-  drizzle-zod@0.8.3(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7))(zod@4.6.7):
+  drizzle-zod@0.8.3(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(zod@4.6.7):
     dependencies:
-      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.24.2(@types/node@26.4.0))(zod@4.6.7)
+      drizzle-orm: 1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7)
       zod: 4.6.7
 
   ecdsa-sig-formatter@1.0.11:
@@ -4329,7 +4325,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lru.min@1.1.4: {}
+  lru.min@1.1.5: {}
 
   magic-string@0.30.21:
     dependencies:
@@ -4365,20 +4361,15 @@ snapshots:
       - supports-color
     optional: true
 
-  mysql2@3.24.2(@types/node@26.4.0):
+  mysql2@3.27.0(@types/node@26.4.0):
     dependencies:
       '@types/node': 26.4.0
       aws-ssl-profiles: 1.1.2
       generate-function: 2.3.1
       iconv-lite: 0.7.3
       long: 5.3.2
-      lru.min: 1.1.4
-      named-placeholders: 1.1.6
-      sql-escaper: 1.5.1
-
-  named-placeholders@1.1.6:
-    dependencies:
-      lru.min: 1.1.4
+      lru.min: 1.1.5
+      sql-escaper: 1.10.5
 
   nanoid@3.3.18: {}
 
@@ -4629,7 +4620,7 @@ snapshots:
   sprintf-js@1.1.3:
     optional: true
 
-  sql-escaper@1.5.1: {}
+  sql-escaper@1.10.5: {}
 
   string_decoder@1.3.0:
     dependencies:
