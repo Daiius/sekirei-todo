@@ -40,5 +40,9 @@ minimumReleaseAgeExclude:
 # Dependabot #61（GHSA-2mw9-3rwf-qwcg, tedious <= 20.4.0）のための一時的な上書き。
 # @types/mssql（drizzle-orm の optional peer）は tedious を '*' で引くので、修正版 20.4.1 に固定する。
 # @types/mssql 側で 20.4.1 以上に解決されるようになったら外す。
+# mssql（drizzle-orm の optional peer・自動導入。本アプリは MySQL なので実行時には使わない）も
+# 11.x は tedious ^18 を引き、修正のある mssql 12 は drizzle-orm の peer 範囲（^11.0.1）外のメジャー更新になるため、
+# 同じく 20.4.1 に固定する。drizzle-orm の peer が mssql 12 以上を受け入れ、そちらへ上がったら外す。
 overrides:
   '@types/mssql>tedious': 20.4.1
+  'mssql>tedious': 20.4.1
