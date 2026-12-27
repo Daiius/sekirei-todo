@@ -177,8 +177,8 @@ catalogs:
       specifier: ^0.8.3
       version: 0.8.3
     hono:
-      specifier: ^4.13.16
-      version: 4.13.18
+      specifier: ^4.13.26
+      version: 4.13.28
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
@@ -232,13 +232,13 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.8(hono@4.13.18)
+        version: 2.1.8(hono@4.13.28)
       hono:
         specifier: 'catalog:'
-        version: 4.13.18
+        version: 4.13.28
       honox:
         specifier: ^0.1.61
-        version: 0.1.61(hono@4.13.18)
+        version: 0.1.61(hono@4.13.28)
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.3
@@ -284,7 +284,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: 'catalog:'
-        version: 4.13.18
+        version: 4.13.28
       next:
         specifier: 16.5.2
         version: 16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -327,10 +327,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.8(hono@4.13.18)
+        version: 2.1.8(hono@4.13.28)
       '@hono/zod-validator':
         specifier: ^0.9.0
-        version: 0.9.0(hono@4.13.18)(zod@4.6.7)
+        version: 0.9.0(hono@4.13.28)(zod@4.6.7)
       better-auth:
         specifier: ^1.7.7
         version: 1.7.24(drizzle-kit@1.0.0-rc.1)(drizzle-orm@1.0.0-rc.1(@types/mssql@9.1.8)(mssql@11.0.1)(mysql2@3.27.0(@types/node@26.4.0))(zod@4.6.7))(mysql2@3.27.0(@types/node@26.4.0))(next@16.5.2(@types/node@26.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -339,7 +339,7 @@ importers:
         version: link:../database
       hono:
         specifier: 'catalog:'
-        version: 4.13.18
+        version: 4.13.28
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2040,8 +2040,8 @@ packages:
   harfbuzzjs@0.10.3:
     resolution: {integrity: sha512-GJnLUrgLMadlMYrBGEXwYEimObbysy3prWT4HyPpFQERvgTU/OZ+ReUlEPOum6w4RBtFXzXiCCmECOr4sz3qwQ==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   honox@0.1.61:
@@ -2509,11 +2509,6 @@ packages:
 
   scheduler@0.27.0:
     resolution: {integrity: sha512-eNv+WrVbKu1f3vbYJT/xtiF5syA5HPIMtf9IgY/nKg0sWqzAUEvqY/xm7OcZc/qafLx/iO9FgOmeSAp4v5ti/Q==}
-
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
 
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
@@ -3190,23 +3185,23 @@ snapshots:
     dependencies:
       react: 19.2.8
 
-  '@hono/node-server@1.19.19(hono@4.13.18)':
+  '@hono/node-server@1.19.19(hono@4.13.28)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.28
 
-  '@hono/node-server@2.1.8(hono@4.13.18)':
+  '@hono/node-server@2.1.8(hono@4.13.28)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.28
 
-  '@hono/vite-dev-server@0.25.3(hono@4.13.18)':
+  '@hono/vite-dev-server@0.25.3(hono@4.13.28)':
     dependencies:
-      '@hono/node-server': 1.19.19(hono@4.13.18)
-      hono: 4.13.18
+      '@hono/node-server': 1.19.19(hono@4.13.28)
+      hono: 4.13.28
       minimatch: 9.0.9
 
-  '@hono/zod-validator@0.9.0(hono@4.13.18)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.0(hono@4.13.28)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.28
       zod: 4.6.7
 
   '@img/colour@1.1.0':
@@ -3675,7 +3670,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.68.0
       debug: 4.4.3
       minimatch: 10.2.6
-      semver: 7.8.5
+      semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -4064,16 +4059,16 @@ snapshots:
 
   harfbuzzjs@0.10.3: {}
 
-  hono@4.13.18: {}
+  hono@4.13.28: {}
 
-  honox@0.1.61(hono@4.13.18):
+  honox@0.1.61(hono@4.13.28):
     dependencies:
       '@babel/generator': 7.29.1
       '@babel/parser': 7.29.3
       '@babel/traverse': 7.29.0
       '@babel/types': 7.29.0
-      '@hono/vite-dev-server': 0.25.3(hono@4.13.18)
-      hono: 4.13.18
+      '@hono/vite-dev-server': 0.25.3(hono@4.13.28)
+      hono: 4.13.28
       jsonc-parser: 3.3.1
       precinct: 12.2.0
     optionalDependencies:
@@ -4550,10 +4545,7 @@ snapshots:
 
   scheduler@0.27.0: {}
 
-  semver@7.8.5: {}
-
-  semver@7.8.6:
-    optional: true
+  semver@7.8.6: {}
 
   set-cookie-parser@3.1.2: {}
 
